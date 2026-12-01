@@ -1,0 +1,556 @@
+/**
+ * Portada, carta y elementos comunes de las pantallas públicas. Se importa
+ * después de Bootstrap; la paleta y la tipografía quedan bajo .zona-publica
+ * para mantener los colores de la gestión. Las fuentes se compilan con Vite.
+ */
+@font-face {
+    font-family: 'Cormorant Garamond';
+    src: url('../fuentes/cormorant-garamond.woff2') format('woff2');
+    font-weight: 300 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'DM Sans';
+    src: url('../fuentes/dm-sans.woff2') format('woff2');
+    font-weight: 100 900;
+    font-display: swap;
+}
+
+.zona-publica {
+    --focaccia-rojo: #963f2a;
+    --focaccia-rojo-oscuro: #76301f;
+    --focaccia-crema: #f7f0e4;
+    --focaccia-oliva: #38432c;
+    --focaccia-tinta: #302b23;
+    --focaccia-secundario: #665a4c;
+    --focaccia-linea: #cfc1aa;
+    --bs-body-color: var(--focaccia-tinta);
+    --bs-secondary-color: var(--focaccia-secundario);
+    --bs-link-color-rgb: 150, 63, 42;
+    --bs-link-hover-color-rgb: 118, 48, 31;
+    color: var(--focaccia-tinta);
+    font-family: 'DM Sans', sans-serif;
+    line-height: 1.6;
+}
+
+.zona-publica h1,
+.zona-publica h2,
+.zona-publica h3,
+.firma-publica {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 600;
+    line-height: 1.1;
+}
+
+.zona-publica h1 {
+    font-size: clamp(2.6rem, 5vw, 4.5rem);
+}
+.zona-publica h2 {
+    font-size: 2.25rem;
+}
+.zona-publica h3 {
+    font-size: 1.65rem;
+}
+.zona-publica a {
+    text-underline-offset: 4px;
+}
+.zona-publica .btn {
+    gap: 0.5rem;
+    padding: 0.6rem 1rem;
+    border-radius: 2px;
+}
+.zona-publica .btn-primary {
+    --bs-btn-color: #fffaf1;
+}
+.zona-publica .btn-outline-primary {
+    --bs-btn-color: #963f2a;
+}
+.icono {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+.franja-publica {
+    background: #38432c;
+    color: #f7f0e4;
+    text-align: center;
+    padding: 0.5rem 1rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+}
+.cabecera-publica {
+    background: var(--focaccia-crema);
+    border-bottom: 1px solid var(--focaccia-linea);
+}
+.cabecera-publica .navbar {
+    gap: 1rem;
+    padding-top: 1.25rem;
+    padding-bottom: 1.25rem;
+}
+.marca-publica {
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+    text-decoration: none;
+    line-height: 1;
+}
+.marca-publica span {
+    text-transform: uppercase;
+    font-size: 0.7rem;
+    letter-spacing: 0.22em;
+    color: var(--focaccia-tinta);
+    font-weight: 700;
+}
+.marca-publica em {
+    font: 600 2.5rem 'Cormorant Garamond', serif;
+}
+#menu-publico .navbar-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+.cabecera-publica .nav-link {
+    color: var(--focaccia-tinta);
+    min-width: 44px;
+    padding: 0.5rem;
+    justify-content: center;
+}
+.cabecera-publica .nav-link[aria-current] {
+    text-decoration: underline;
+    text-decoration-color: var(--focaccia-rojo);
+    text-underline-offset: 8px;
+}
+.cabecera-publica .enlace-cesta {
+    background: var(--focaccia-oliva);
+    color: var(--focaccia-crema);
+    gap: 0.25rem;
+    padding: 0.6rem 0.85rem;
+    font-variant-numeric: tabular-nums;
+}
+.cabecera-publica .enlace-cesta .icono {
+    margin-right: 0.25rem;
+}
+.antetitulo {
+    color: var(--focaccia-rojo);
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    font-weight: 700;
+    margin-bottom: 1.5rem;
+}
+.portada-horno {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr;
+    min-height: 560px;
+    background: var(--focaccia-oliva);
+    color: var(--focaccia-crema);
+}
+.presentacion-horno {
+    padding: 3.5rem 2.5rem;
+    align-self: center;
+}
+.presentacion-horno h1 {
+    font-size: clamp(3.5rem, 6vw, 5.5rem);
+    letter-spacing: -0.03em;
+    margin-bottom: 1.5rem;
+}
+.presentacion-horno .antetitulo {
+    color: inherit;
+}
+.entradilla {
+    margin-bottom: 2rem;
+    max-width: 25rem;
+}
+.portada-horno figure {
+    position: relative;
+    margin: 0;
+    min-width: 0;
+}
+.fotografia-pizza {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.portada-horno figcaption {
+    position: absolute;
+    right: 1rem;
+    bottom: 1rem;
+    background: var(--focaccia-oliva);
+    padding: 0.5rem 1rem;
+    font: italic 1.25rem 'Cormorant Garamond', serif;
+}
+.boton-crema {
+    color: #38432c;
+    background: #f7f0e4;
+    border: 1px solid #f7f0e4;
+}
+.boton-crema:hover {
+    color: #38432c;
+    background: #e7dcc8;
+}
+.detalle-recogida {
+    margin: 1.5rem 0 0;
+    font-size: 0.75rem;
+}
+.detalle-recogida .icono {
+    width: 16px;
+    margin-right: 0.35rem;
+}
+.pasos-pedido {
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.8rem 0;
+    margin: 0;
+    border-bottom: 1px solid var(--focaccia-linea);
+    font-size: 0.875rem;
+}
+.pasos-pedido span {
+    font: 1.8rem 'Cormorant Garamond', serif;
+    color: var(--focaccia-rojo);
+    margin-right: 0.75rem;
+}
+.visita-local {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4rem;
+    padding: 4rem 0;
+    scroll-margin-top: 1rem;
+}
+.visita-local h2 {
+    font-size: 2.75rem;
+}
+.horario-local {
+    background: #ebe1d1;
+    padding: 2rem;
+    align-self: start;
+}
+.horario-local h2 {
+    font-size: 1.75rem;
+    margin-bottom: 1.5rem;
+}
+.horario-local .icono {
+    margin-right: 0.4rem;
+}
+.horario-local dl {
+    font-size: 0.875rem;
+}
+.cabecera-carta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3rem;
+    align-items: center;
+    margin: 1rem 0 2.5rem;
+}
+.cabecera-carta h1 {
+    font-size: 5rem;
+}
+.cabecera-carta figure {
+    height: 230px;
+    position: relative;
+    margin: 0;
+}
+.cabecera-carta figcaption {
+    position: absolute;
+    bottom: 0.5rem;
+    left: 0.5rem;
+    padding: 0.2rem 0.5rem;
+    background: var(--focaccia-crema);
+    font-size: 0.7rem;
+}
+.categorias-carta {
+    border-bottom: 1px solid var(--focaccia-linea);
+    padding-bottom: 1rem;
+}
+.categorias-carta .nav {
+    gap: 0.5rem;
+}
+.categorias-carta .nav-link {
+    color: var(--focaccia-tinta);
+    min-width: 44px;
+}
+.productos-carta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 3rem;
+}
+.producto-carta {
+    display: flex;
+    flex-direction: column;
+    scroll-margin-top: 1rem;
+}
+.producto-carta form {
+    margin-top: auto;
+    padding-top: 0.75rem;
+}
+.producto-carta .small {
+    color: var(--focaccia-secundario);
+}
+.alergenos-carta {
+    padding: 1.5rem;
+    border: 1px solid var(--focaccia-linea);
+}
+.zona-publica summary {
+    cursor: pointer;
+    min-height: 44px;
+    padding: 0.5rem 0;
+}
+.zona-publica details[open] summary {
+    margin-bottom: 0.75rem;
+}
+.pie-publico {
+    background: #ebe1d1;
+    border-top: 1px solid var(--focaccia-linea);
+    padding: 3rem 0 1.5rem;
+    font-size: 0.875rem;
+}
+.pie-publico>.container {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr 0.7fr;
+    gap: 1.5rem;
+}
+.firma-publica {
+    font-size: 1.8rem;
+}
+.firma-publica p {
+    font: 0.875rem/1.6 'DM Sans', sans-serif;
+    margin-top: 1rem;
+}
+.pie-publico nav {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+.pie-publico a,
+.enlace-privacidad {
+    display: inline-flex;
+    min-height: 44px;
+    min-width: 44px;
+    align-items: center;
+}
+.nota-pie {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--focaccia-linea);
+    padding-top: 1rem;
+    margin-bottom: 0;
+    font-size: 0.75rem;
+}
+.avisos-cesta {
+    position: fixed;
+    z-index: 1100;
+    bottom: 1rem;
+    right: 1rem;
+    width: min(28rem, calc(100% - 2rem));
+    max-height: 70vh;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+.aviso-cesta {
+    position: relative;
+    background: #38432c;
+    color: #f7f0e4;
+    padding: 1rem 1.25rem;
+    border: 2px solid #f7f0e4;
+    padding-right: 3.5rem;
+}
+
+.aviso-cesta .btn-close {
+    position: absolute;
+    top: 0.4rem;
+    right: 0.4rem;
+    min-width: 44px;
+    margin: 0;
+    filter: invert(1);
+    background: transparent var(--bs-btn-close-bg) center / 1em auto no-repeat;
+}
+
+.zona-publica .ayuda summary {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    min-height: 52px;
+    background: #fffaf1;
+}
+
+.zona-publica .ayuda summary::after {
+    content: '+';
+    font-size: 1.5rem;
+}
+
+.zona-publica .ayuda[open] summary::after {
+    content: '−';
+}
+
+.aviso-cesta.desapareciendo {
+    opacity: 0;
+}
+.aviso-cesta p {
+    margin-bottom: 0.5rem;
+}
+.aviso-cesta a,
+.aviso-cesta button {
+    color: inherit;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    margin-right: 1rem;
+}
+.aviso-cesta button {
+    background: transparent;
+    border: 1px solid currentColor;
+    padding: 0.4rem 0.75rem;
+}
+.aviso-cesta a:focus-visible,
+.aviso-cesta button:focus-visible,
+.portada-horno a:focus-visible {
+    outline-color: #fff;
+}
+.zona-publica [aria-disabled="true"] {
+    cursor: wait;
+}
+
+.controles-carta [hidden] {
+    display: none !important;
+}
+.controles-carta [data-unidades-carta] form {
+    margin: 0;
+    padding: 0;
+}
+.controles-carta [data-unidades-carta] button {
+    justify-content: center;
+    min-width: 44px;
+}
+.controles-carta [data-cantidad-producto] {
+    min-width: 2ch;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+.pie-publico p {
+    margin: 0.3rem 0;
+}
+.pie-publico a {
+    min-height: 44px;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .destacado-temporal {
+        animation: destacar-suave 3s ease-out;
+    }
+    @keyframes destacar-suave {
+        0%, 15% { box-shadow: inset 0 0 0 2px #526b3d, inset 0 0 18px #78945b99, 0 0 12px #78945b88; }
+        100% { box-shadow: inset 0 0 0 2px transparent, inset 0 0 18px transparent, 0 0 12px transparent; }
+    }
+    .aviso-cesta { transition: opacity 400ms ease; }
+    .presentacion-horno,
+    .cabecera-carta>div {
+        animation: entrar-suave 350ms ease-out;
+    }
+    .zona-publica details[open]>:not(summary) {
+        animation: entrar-suave 180ms ease-out;
+    }
+    .zona-publica .btn {
+        transition: background-color 150ms ease, border-color 150ms ease;
+    }
+    .aviso-cesta:not([hidden]) {
+        animation: entrar-suave 180ms ease-out;
+    }
+    @keyframes entrar-suave {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .destacado-temporal { outline: 2px solid #526b3d; }
+    .zona-publica * {
+        scroll-behavior: auto !important;
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+@media (max-width: 767px) {
+    .cabecera-publica .navbar {
+        justify-content: center;
+    }
+    #menu-publico {
+        width: 100%;
+    }
+    #menu-publico .navbar-nav {
+        justify-content: center;
+        gap: 0.35rem;
+    }
+    .cabecera-publica .nav-link {
+        font-size: 0.8rem;
+    }
+    .portada-horno {
+        grid-template-columns: 1fr;
+    }
+    .presentacion-horno {
+        padding: 2rem 1.5rem;
+    }
+    .presentacion-horno h1 {
+        font-size: 3.75rem;
+    }
+    .portada-horno figure {
+        height: 280px;
+    }
+    .portada-horno figcaption {
+        font-size: 1.05rem;
+    }
+    .pasos-pedido {
+        flex-direction: column;
+        gap: 0.5rem;
+        padding: 1.5rem 0.5rem;
+    }
+    .visita-local {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+        padding: 2.5rem 0;
+    }
+    .visita-local h2 {
+        font-size: 2.25rem;
+    }
+    .horario-local {
+        padding: 1.25rem;
+    }
+    .horario-local h2 {
+        font-size: 1.6rem;
+    }
+    .cabecera-carta {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    .cabecera-carta h1 {
+        font-size: 4rem;
+    }
+    .cabecera-carta figure {
+        height: 170px;
+    }
+    .productos-carta {
+        grid-template-columns: 1fr;
+    }
+    .pie-publico>.container {
+        grid-template-columns: 1fr;
+    }
+    .pie-publico nav {
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+    .alergenos-carta {
+        padding: 1rem;
+    }
+}

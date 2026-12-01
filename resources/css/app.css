@@ -1,10 +1,11 @@
 /*
  * Estilos de La Focaccia di Trevi: Bootstrap 5 y los ajustes propios.
  * Colores con contraste AA sobre blanco (WCAG 2.1, RNF-04); los avisos llevan
- * siempre texto y no dependen solo del color. Fuentes del sistema: no se
- * descarga ninguna de servidores externos.
+ * siempre texto y no dependen solo del color. La zona pública añade sus
+ * fuentes locales y su paleta en publica.css.
  */
 @import 'bootstrap/dist/css/bootstrap.css';
+@import './publica.css';
 
 :root {
     --focaccia-rojo: #9b1c1c;         /* 8,2:1 sobre blanco y 7,6:1 sobre el crema del fondo */
@@ -73,6 +74,18 @@ body {
 .nav-link,
 .navbar-toggler {
     min-height: 44px;
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+}
+
+.form-control,
+.form-select {
+    min-height: 44px;
+}
+
+.form-check-label {
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
 }
@@ -102,18 +115,6 @@ body {
     z-index: 2000;
     padding: 0.75rem 1rem;
     background: #fff;
-}
-
-.cabecera-publica {
-    background-color: var(--focaccia-rojo);
-}
-
-/* Bootstrap pone los enlaces de una barra oscura al 55 % de opacidad, que sobre
-   el rojo no llega al contraste AA; en blanco sólido es 8,2:1. */
-.cabecera-publica .navbar {
-    --bs-navbar-color: #fff;
-    --bs-navbar-hover-color: #fff;
-    --bs-navbar-active-color: #fff;
 }
 
 .cabecera-publica .nav-link:hover {

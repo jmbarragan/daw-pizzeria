@@ -39,7 +39,7 @@ final class ReglasDeDatos
 
     /**
      * Teléfono en formato E.164: «+», un primer dígito que no sea 0 y hasta 15
-     * cifras en total, sin espacios. Ejemplo: +34600123456.
+     * cifras en total, sin espacios. Ejemplo: +34100111222.
      *
      * @return list<string>
      */

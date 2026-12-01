@@ -200,4 +200,19 @@ class CestaTest extends TestCase
     {
         $this->get('/cesta')->assertOk()->assertSee('Todavía no has añadido nada.');
     }
+
+    /**
+     * La carta puede recibir el rechazo por JSON sin modificar sus veinte pizzas.
+     *
+     * @return void
+     */
+    public function test_limite_de_pizzas_tambien_se_aplica_sin_recargar(): void
+    {
+        $unidades = [$this->margherita->id => 12, $this->diavola->id => 8];
+        $this->withSession(['cesta' => $unidades])
+            ->postJson('/cesta', ['producto' => $this->diavola->id])
+            ->assertStatus(422)
+            ->assertJsonPath('mensaje', 'Por la web se pueden pedir como mucho 20 pizzas. Para pedidos grandes, consulta el teléfono del local en la ayuda.')
+            ->assertSessionHas('cesta', $unidades);
+    }
 }

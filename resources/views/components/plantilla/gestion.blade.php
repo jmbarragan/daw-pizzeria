@@ -74,5 +74,8 @@
         </main>
     </div>
     @endif
+    <footer class="border-top p-3 small">
+        <a href="{{ route('privacidad') }}" class="enlace-privacidad">Política de privacidad</a>
+    </footer>
 </body>
 </html>

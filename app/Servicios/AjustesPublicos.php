@@ -36,7 +36,12 @@ class AjustesPublicos
      */
     public function valor(string $clave, ?string $porDefecto = null): ?string
     {
-        $this->valores ??= DB::table('v_ajustes_publicos')->pluck('valor', 'clave')->all();
+        if ($this->valores === null) {
+            $consulta = DB::getDefaultConnection() === 'gestion'
+                ? DB::table('ajustes')->where('publico', true)
+                : DB::table('v_ajustes_publicos');
+            $this->valores = $consulta->pluck('valor', 'clave')->all();
+        }
 
         return $this->valores[$clave] ?? $porDefecto;
     }

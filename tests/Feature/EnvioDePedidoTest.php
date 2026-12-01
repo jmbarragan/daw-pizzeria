@@ -81,7 +81,7 @@ class EnvioDePedidoTest extends TestCase
     public function test_envio_completo(): void
     {
         $this->get('/pedido')->assertOk()
-            ->assertSee('Ahora cerrado. Abrimos hoy a las 13:00.')
+            ->assertSee('Ahora estamos cerrados; abrimos hoy a las 13:00.')
             ->assertSeeInOrder(['1 × Agua mineral', '1,50 €', '2 × Margherita', '19,00 €', 'Total', '20,50 €']);
 
         // el teléfono de 9 cifras con espacios se guarda en E.164; 100… no es asignable

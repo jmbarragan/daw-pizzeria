@@ -34,7 +34,7 @@ class PlantillasTest extends TestCase
             ->assertSee('<title>Pedidos para recoger · La Focaccia di Trevi</title>', false)
             ->assertSee('<meta name="description"', false)
             ->assertSee('Saltar al contenido')
-            ->assertSeeInOrder(['Carta', 'Ayuda', 'Acceder', 'Cesta (0)']);
+            ->assertSeeInOrder(['Carta', 'Acceder', 'data-contador-cesta>0</span>', 'Ayuda', 'Política de privacidad'], false);
     }
 
     /**
@@ -46,7 +46,7 @@ class PlantillasTest extends TestCase
     {
         $this->withSession(['cesta' => [1 => 2, 8 => 1]])
             ->get('/')
-            ->assertSee('Cesta (3)');
+            ->assertSee('data-contador-cesta>3</span>', false);
     }
 
     /**

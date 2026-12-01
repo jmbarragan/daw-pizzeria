@@ -17,28 +17,34 @@ $puertoWeb = if ($env:APP_PUERTO) { $env:APP_PUERTO } else { '8000' }
 $puertoCorreo = if ($env:MAILPIT_PUERTO_PANEL) { $env:MAILPIT_PUERTO_PANEL } else { '8025' }
 $direccion = "http://localhost:$puertoWeb"
 
-# Título de cada paso, para que se vea por dónde va
+# Título de cada paso, para que se vea por dónde va.
+# Recibe el texto del paso; solo escribe en pantalla.
 function Escribir-Aviso([string]$texto) { Write-Host "`n==> $texto" -ForegroundColor Green }
 
-# Explica qué ha fallado y corta el script
+# Explica qué ha fallado y corta el script.
+# Recibe el motivo; termina con el código 1, así que no vuelve.
 function Salir-ConError([string]$texto) {
     Write-Host "`nERROR: $texto" -ForegroundColor Red
     exit 1
 }
 
-# Pide un sí o un no; solo «s» o «sí» cuentan como sí
+# Pide un sí o un no; solo «s» o «sí» cuentan como sí.
+# Recibe la pregunta; devuelve $true si la respuesta es sí.
 function Pedir-Confirmacion([string]$texto) {
     $respuesta = Read-Host "$texto [s/N]"
     return $respuesta -match '^(s|si|sí)$'
 }
 
-# Con cmd, para que los mensajes de error de docker no paren el script
+# Comprueba si Docker responde. Va con cmd, para que los mensajes de error de docker no paren el script.
+# Devuelve $true si responde.
 function Comprobar-Docker {
     cmd /c 'docker info >nul 2>&1'
     return $LASTEXITCODE -eq 0
 }
 
-# Con winget y siempre después de preguntar
+# Instala Docker Desktop con winget, siempre después de preguntar.
+# Sin winget o si la respuesta es no, explica cómo hacerlo a mano y termina; tras instalar, termina para
+# que se abra Docker Desktop y se repita la orden.
 function Instalar-Docker {
     if (-not (Pedir-Confirmacion 'Docker no está instalado. ¿Instalo Docker Desktop con winget?')) {
         Salir-ConError 'Sin Docker no se puede seguir. Se descarga en https://www.docker.com/products/docker-desktop/'
@@ -52,7 +58,8 @@ function Instalar-Docker {
     exit 0
 }
 
-# Docker instalado, pero parado: se abre Docker Desktop y se espera hasta dos minutos
+# Docker instalado, pero parado: se abre Docker Desktop y se espera hasta dos minutos.
+# Vuelve cuando Docker responde; si no llega a responder, termina con un error.
 function Esperar-Docker {
     if (Comprobar-Docker) { return }
     Escribir-Aviso 'Arrancando Docker Desktop'
@@ -65,7 +72,8 @@ function Esperar-Docker {
     Salir-ConError 'Docker no responde. Ábrelo a mano, espera a que diga que está en marcha y vuelve a lanzar iniciar.ps1.'
 }
 
-# Contraseña aleatoria de 32 letras y números: sin símbolos, para no romper el .env ni las órdenes de MySQL
+# Contraseña aleatoria de 32 letras y números: sin símbolos, para no romper el .env ni las órdenes de MySQL.
+# Devuelve la contraseña.
 function Nueva-Contrasena {
     $letras = [char[]]'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
     $azar = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -74,7 +82,8 @@ function Nueva-Contrasena {
     return -join ($bytes | ForEach-Object { $letras[$_ % $letras.Length] })
 }
 
-# La primera vez, el .env sale de .env.example con contraseñas nuevas y la clave de la aplicación
+# La primera vez, el .env sale de .env.example con contraseñas nuevas y la clave de la aplicación.
+# Si el .env ya existe no lo toca.
 function Crear-Env {
     if (Test-Path '.env') { return }
     Escribir-Aviso 'Creando el fichero .env con contraseñas nuevas'
@@ -98,7 +107,8 @@ function Crear-Env {
     [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot '.env'), ($lineas -join "`n") + "`n", (New-Object System.Text.UTF8Encoding $false))
 }
 
-# iniciar.ps1 sin nada más: Docker, .env, construcción y arranque, y la dirección para entrar
+# iniciar.ps1 sin nada más: Docker, .env, construcción y arranque, y la dirección para entrar.
+# Si la aplicación no arranca, termina con un error que dice dónde mirar.
 function Arrancar-Aplicacion {
     if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { Instalar-Docker }
     Esperar-Docker

@@ -6,7 +6,6 @@
 
     <p>Con este enlace puedes ver cómo va el pedido cuando quieras; guárdalo, porque es el mismo hasta el final:</p>
     <p><a href="{{ $enlace }}" class="btn btn-primary">Ver el seguimiento</a></p>
-    <p class="small text-break"><span class="visually-hidden">Dirección del enlace: </span>{{ $enlace }}</p>
 
     @if ($registro === 'ofrecer')
         <section class="card mt-4" style="max-width: 32rem" aria-labelledby="titulo-registro">
