@@ -1,0 +1,24 @@
+RECURSOS VISUALES DE LA FOCACCIA DI TREVI
+
+Fotografía ambiental de pizza
+Identificador de la fotografía en Unsplash: MQUqbmszGGM.
+Fuente: https://unsplash.com/photos/MQUqbmszGGM
+Original: https://images.unsplash.com/photo-1513104890138-7c749659a591
+Licencia: https://unsplash.com/license
+Consulta: 26 de noviembre de 2026.
+Permite descargar, modificar y utilizar gratuitamente la fotografía, también
+con fines comerciales. No permite venderla sin una modificación significativa
+ni reunir las imágenes para reproducir un servicio competidor.
+Se conserva en WebP, con anchuras de 480, 960 y 1400 píxeles.
+Es una imagen ambiental: no representa un plato concreto de la carta.
+
+Tipografía
+Cormorant Garamond: https://github.com/google/fonts/tree/main/ofl/cormorantgaramond
+DM Sans: https://github.com/google/fonts/tree/main/ofl/dmsans
+SIL Open Font License 1.1, textos íntegros en esta carpeta.
+Conversión de las fuentes variables a WOFF2 para servirlas con la aplicación.
+
+Iconos
+Bootstrap Icons: https://github.com/twbs/icons
+Licencia MIT, texto íntegro en bootstrap-icons.txt.
+Iconos bag, plus, arrow-right, clock y geo-alt, como SVG locales decorativos.

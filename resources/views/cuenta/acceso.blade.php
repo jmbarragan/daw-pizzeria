@@ -13,7 +13,7 @@
 
             <div class="mb-3">
                 <label for="email" class="form-label">Correo electrónico</label>
-                <input type="email" id="email" name="email" value="{{ old('email') }}" autocomplete="username"
+                <input type="email" id="email" name="email" value="{{ old('email') }}" autocomplete="email"
                        required autofocus @class(['form-control', 'is-invalid' => $errors->has('email')])>
             </div>
 

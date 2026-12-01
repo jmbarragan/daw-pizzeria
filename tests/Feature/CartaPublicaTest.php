@@ -142,7 +142,7 @@ class CartaPublicaTest extends TestCase
         $this->post('/cesta', ['producto' => $this->margherita->id])
             ->assertSessionHas('estado', 'Se ha añadido «Margherita» a la cesta (2 en total).');
 
-        $this->get('/carta')->assertSee('Cesta (2)');
+        $this->get('/carta')->assertSee('data-contador-cesta>2</span>', false);
     }
 
     /**
@@ -175,5 +175,97 @@ class CartaPublicaTest extends TestCase
             ->post('/cesta', ['producto' => $this->margherita->id])
             ->assertSessionHas('error', 'Ya tienes 20 unidades de «Margherita», que es lo máximo por producto.')
             ->assertSessionHas('cesta', [$this->margherita->id => 20]);
+    }
+
+    /**
+     * La respuesta JSON cuenta las unidades y no deja un aviso para la página siguiente.
+     *
+     * @return void
+     */
+    public function test_anadir_sin_recargar_devuelve_el_total_de_unidades(): void
+    {
+        $this->withSession(['cesta' => [$this->margherita->id => 2]])
+            ->postJson('/cesta', ['producto' => $this->margherita->id])
+            ->assertOk()
+            ->assertJsonPath('cantidad', 3)
+            ->assertJsonPath('mensaje', '«Margherita» añadido a la cesta.')
+            ->assertSessionHas('cesta', [$this->margherita->id => 3])
+            ->assertSessionMissing('estado');
+    }
+
+    /**
+     * Pedir JSON no permite saltarse la disponibilidad ni el máximo por producto.
+     *
+     * @return void
+     */
+    public function test_respuesta_json_rechaza_agotados_ocultos_y_exceso_de_unidades(): void
+    {
+        $this->postJson('/cesta', ['producto' => $this->tartufo->id])->assertStatus(422);
+        $this->pizzas->update(['activa' => false]);
+        $this->postJson('/cesta', ['producto' => $this->margherita->id])
+            ->assertStatus(422)->assertJsonPath('mensaje', 'Ese producto ya no está en la carta.');
+        $this->assertSame([], session('cesta', []));
+
+        $this->pizzas->update(['activa' => true]);
+        $this->withSession(['cesta' => [$this->margherita->id => 20]])
+            ->postJson('/cesta', ['producto' => $this->margherita->id])
+            ->assertStatus(422)
+            ->assertSessionHas('cesta', [$this->margherita->id => 20]);
+    }
+
+    /**
+     * El pie ofrece ayuda y privacidad también fuera de la carta y del inicio.
+     *
+     * @return void
+     */
+    public function test_navegacion_y_privacidad_estan_en_las_paginas_publicas(): void
+    {
+        foreach (['/', '/carta', '/cesta', '/ayuda', '/privacidad', '/acceder', '/contrasena'] as $ruta) {
+            $pagina = $this->get($ruta)->assertOk();
+            $html = $pagina->getContent();
+            $pie = substr($html, strpos($html, '<footer'));
+            $this->assertStringContainsString('href="'.route('privacidad').'"', $pie);
+            $this->assertStringContainsString('href="'.route('ayuda').'"', $pie);
+            $this->assertStringNotContainsString('fonts.googleapis.com', $html);
+        }
+    }
+
+    /**
+     * Las cantidades de la carta se muestran al volver y se pueden modificar o quitar por JSON.
+     *
+     * @return void
+     */
+    public function test_cambiar_y_quitar_unidades_desde_la_carta(): void
+    {
+        $id = $this->margherita->id;
+        $this->withSession(['cesta' => [$id => 2]])
+            ->get('/carta')->assertSee('data-cantidad-producto>2</span>', false);
+
+        $this->patchJson('/cesta/'.$id, ['unidades' => 1])
+            ->assertOk()->assertJsonPath('unidades', 1)->assertJsonPath('cantidad', 1)
+            ->assertSessionHas('cesta', [$id => 1]);
+        $this->deleteJson('/cesta/'.$id)
+            ->assertOk()->assertJsonPath('unidades', 0)->assertJsonPath('cantidad', 0)
+            ->assertSessionHas('cesta', []);
+    }
+
+    /**
+     * Restar la última unidad desde la carta retira el producto con y sin JavaScript.
+     *
+     * @return void
+     */
+    public function test_restar_la_ultima_unidad_desde_la_carta(): void
+    {
+        $id = $this->margherita->id;
+        $this->withSession(['cesta' => [$id => 1]])
+            ->patchJson('/cesta/'.$id, ['unidades' => 0, 'origen' => 'carta'])
+            ->assertOk()->assertJsonPath('unidades', 0)->assertSessionHas('cesta', []);
+
+        $this->withSession(['cesta' => [$id => 1]])
+            ->patch('/cesta/'.$id, ['unidades' => 0, 'origen' => 'carta'])
+            ->assertRedirect('/carta#producto-'.$id)->assertSessionHas('cesta', []);
+
+        $this->withSession(['cesta' => [$id => 1]])
+            ->patch('/cesta/'.$id, ['unidades' => 0])->assertSessionHasErrors('unidades');
     }
 }

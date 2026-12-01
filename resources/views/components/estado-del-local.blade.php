@@ -34,7 +34,7 @@
     </p>
 @elseif ($siguiente)
     <p {{ $attributes->merge(['class' => 'alert alert-warning']) }} role="status">
-        Ahora cerrado. Abrimos {{ $cuando($siguiente) }}. Puedes pedir ya: lo revisaremos al abrir, sin garantía de que podamos aceptarlo.
+        Ahora estamos cerrados; abrimos {{ $cuando($siguiente) }}. Puedes preparar tu pedido cuando quieras y lo revisaremos al abrir. Te confirmaremos si podemos aceptarlo.
     </p>
 @else
     <p {{ $attributes->merge(['class' => 'alert alert-warning']) }} role="status">

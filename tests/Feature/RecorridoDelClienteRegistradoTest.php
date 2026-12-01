@@ -64,7 +64,7 @@ class RecorridoDelClienteRegistradoTest extends TestCase
         $primero = Pedido::sole();
         $this->get('/mis-pedidos')->assertSee($primero->codigo)->assertSee('19,00 €');
         $this->post("/mis-pedidos/{$primero->codigo}/repetir")->assertRedirect('/cesta');
-        $this->get('/cesta')->assertSee('Cesta (2)');
+        $this->get('/cesta')->assertSee('data-contador-cesta>2</span>', false);
 
         // 4. con la sesión iniciada el formulario sale relleno y el pedido es de su cuenta
         $this->get('/pedido')->assertSee('value="Lucía Fernández"', false);

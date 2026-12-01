@@ -147,10 +147,10 @@ class CalendarioTest extends TestCase
             ->assertSeeInOrder(['Hoy', '13:00–16:00', '20:00–23:30', 'Cerrado']);
 
         $this->travelTo($this->a('2026-11-24 23:45'));
-        $this->get('/')->assertSee('Ahora cerrado. Abrimos el jueves 26 de noviembre a las 20:00. Puedes pedir ya');
+        $this->get('/')->assertSee('Ahora estamos cerrados; abrimos el jueves 26 de noviembre a las 20:00. Puedes preparar tu pedido');
 
         $this->travelTo($this->a('2026-11-25 12:00'));
-        $this->get('/')->assertSee('Abrimos mañana a las 20:00');
+        $this->get('/')->assertSee('abrimos mañana a las 20:00');
     }
 
     /**

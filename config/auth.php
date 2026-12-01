@@ -17,7 +17,8 @@ return [
     */
 
     'defaults' => [
-        'guard' => env('AUTH_GUARD', 'personal'),
+        // La sesión pública no debe resolver cuentas del personal con el usuario web de MySQL.
+        'guard' => env('AUTH_GUARD', 'cliente'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'personal'),
     ],
 

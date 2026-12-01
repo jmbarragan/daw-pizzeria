@@ -9,10 +9,12 @@ namespace Tests\Feature;
 use App\Models\Ajuste;
 use App\Models\BloqueoIp;
 use App\Models\Usuario;
+use App\Servicios\AjustesPublicos;
 use App\Servicios\CorreoSaliente;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Tests\SiembraLosDatosDePrueba;
 use Tests\TestCase;
 
@@ -113,11 +115,12 @@ class AjustesTest extends TestCase
      */
     public function test_datos_no_validos(): void
     {
+        $telefono = Ajuste::find('telefono_local')->valor;
         $this->put('/gestion/ajustes', $this->formulario([
             'telefono_local' => '12', 'smtp_servidor' => 'https://smtp.gmail.com', 'smtp_puerto' => '70000', 'politica_privacidad' => 'Corta',
         ]))->assertSessionHasErrors(['telefono_local', 'smtp_servidor', 'smtp_puerto', 'politica_privacidad']);
 
-        $this->assertSame('+34100000000', Ajuste::find('telefono_local')->valor);
+        $this->assertSame($telefono, Ajuste::find('telefono_local')->valor);
     }
 
     /**
@@ -170,5 +173,23 @@ class AjustesTest extends TestCase
         $this->get('/gestion/ajustes')->assertForbidden();
         $this->put('/gestion/ajustes', $this->formulario())->assertForbidden();
         $this->assertSame('Calle Mayor, 12', Ajuste::find('direccion_local')->valor);
+    }
+
+    /**
+     * El trabajador de correo usa la conexión de gestión y solo obtiene ajustes públicos.
+     *
+     * @return void
+     */
+    public function test_los_ajustes_publicos_se_leen_desde_la_conexion_de_gestion(): void
+    {
+        $anterior = DB::getDefaultConnection();
+        try {
+            DB::setDefaultConnection('gestion');
+            $ajustes = new AjustesPublicos;
+            $this->assertSame('Calle Mayor, 12', $ajustes->valor('direccion_local'));
+            $this->assertNull($ajustes->valor('smtp_usuario'));
+        } finally {
+            DB::setDefaultConnection($anterior);
+        }
     }
 }

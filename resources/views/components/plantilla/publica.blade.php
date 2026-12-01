@@ -1,6 +1,5 @@
 {{--
-    Plantilla de la zona pública (pantallas P del diseño). Cabecera fija con
-    Carta, Ayuda, Acceder y la cesta con su número de productos (RF-03).
+    Plantilla pública con acceso a la carta, la cuenta y la cesta (RF-03).
     Cada página pasa su título y su descripción para los buscadores (RNF-04).
     Las páginas de error sin sesión disponible pasan :con-cesta="false", y las
     de un pedido concreto (recibido y seguimiento), :indexar="false".
@@ -9,6 +8,9 @@
 
 @php
     $productosEnCesta = $conCesta ? array_sum(session('cesta', [])) : 0;
+    $ajustesPie = $conCesta ? app(\App\Servicios\AjustesPublicos::class) : null;
+    $telefonoPie = $ajustesPie?->valor('telefono_local');
+    $direccionPie = $ajustesPie?->valor('direccion_local');
 @endphp
 
 <!DOCTYPE html>
@@ -23,20 +25,19 @@
     <title>{{ $titulo }} · La Focaccia di Trevi</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="d-flex flex-column min-vh-100">
+<body class="zona-publica d-flex flex-column min-vh-100">
     <a href="#contenido" class="saltar-al-contenido">Saltar al contenido</a>
 
-    <header class="cabecera-publica sticky-top">
-        <nav class="navbar navbar-expand-md navbar-dark container" aria-label="Menú principal">
-            <a class="navbar-brand fw-bold" href="{{ url('/') }}">La Focaccia di Trevi</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#menu-publico"
-                    aria-controls="menu-publico" aria-expanded="false" aria-label="Abrir el menú">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="menu-publico">
+    <div class="franja-publica">Pedidos para recoger · Pago en el local</div>
+    <header class="cabecera-publica">
+        <nav class="navbar container" aria-label="Menú principal">
+            <a class="marca-publica" href="{{ url('/') }}" aria-label="La Focaccia di Trevi, inicio">
+                <span>La Focaccia</span> <em>di Trevi</em>
+            </a>
+            <div id="menu-publico">
                 <ul class="navbar-nav ms-auto">
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/carta') }}">Carta</a></li>
-                    <li class="nav-item"><a class="nav-link" href="{{ url('/ayuda') }}">Ayuda</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url('/') }}" @if (request()->routeIs('inicio')) aria-current="page" @endif>Inicio</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{{ url('/carta') }}" @if (request()->routeIs('carta')) aria-current="page" @endif>Carta</a></li>
                     {{-- las páginas de error sin sesión no saben si hay alguien dentro --}}
                     @if ($conCesta && auth('cliente')->check())
                         <li class="nav-item"><a class="nav-link" href="{{ route('mis-pedidos') }}">Mis pedidos</a></li>
@@ -51,7 +52,9 @@
                     @endif
                     @if ($conCesta)
                         <li class="nav-item">
-                            <a class="nav-link" href="{{ url('/cesta') }}">Cesta ({{ $productosEnCesta }})</a>
+                            <a class="nav-link enlace-cesta" href="{{ url('/cesta') }}">
+                                <x-iconos.cesta /> <span>Cesta (<span data-contador-cesta>{{ $productosEnCesta }}</span>)</span>
+                            </a>
                         </li>
                     @endif
                 </ul>
@@ -73,8 +76,29 @@
         {{ $slot }}
     </main>
 
-    <footer class="border-top py-3 text-center small">
-        La Focaccia di Trevi · Pedidos para recoger · Solo cookies técnicas
+    @if ($conCesta)
+        <p class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-anuncio-cesta></p>
+        <aside class="avisos-cesta" aria-label="Avisos de la cesta">
+            <template data-plantilla-aviso>
+                <div class="aviso-cesta">
+                    <p data-mensaje-cesta></p>
+                    <a href="{{ route('cesta') }}">Ver cesta</a>
+                    <button type="button" class="btn-close" aria-label="Cerrar aviso" data-cerrar-aviso></button>
+                </div>
+            </template>
+        </aside>
+    @endif
+
+    <footer class="pie-publico">
+        <div class="container">
+            <div class="firma-publica">La Focaccia <em>di Trevi</em><p>Un poco de Italia, para llevar.</p></div>
+            <div><strong>Nos vemos en el local</strong><p>Pedidos para recoger · Pago al recoger</p>
+                @if ($direccionPie)<p>{{ $direccionPie }}</p>@endif
+                @if ($telefonoPie)<p><a href="tel:{{ $telefonoPie }}">{{ $telefonoPie }}</a></p>@endif
+                <a href="{{ url('/').'#horario' }}" data-destacar="horario">Consultar horarios</a></div>
+            <nav aria-label="Información"><a href="{{ route('ayuda') }}">Ayuda</a><a href="{{ route('privacidad') }}">Política de privacidad</a></nav>
+            <p class="nota-pie">Solo cookies técnicas · <a href="{{ route('creditos') }}">Créditos de los recursos</a></p>
+        </div>
     </footer>
 </body>
 </html>

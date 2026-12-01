@@ -9,7 +9,7 @@
 
             <div class="mb-3">
                 <label for="email" class="form-label">Correo electrónico</label>
-                <input type="email" id="email" name="email" value="{{ old('email', $email) }}" autocomplete="username"
+                <input type="email" id="email" name="email" value="{{ old('email', $email) }}" autocomplete="email"
                        required @class(['form-control', 'is-invalid' => $errors->has('email')])>
                 @error('email') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>

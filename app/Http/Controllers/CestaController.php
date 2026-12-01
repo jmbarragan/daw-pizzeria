@@ -10,8 +10,10 @@ use App\Models\Producto;
 use App\Servicios\AjustesPublicos;
 use App\Servicios\Calendario;
 use App\Servicios\Cesta;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
@@ -57,9 +59,9 @@ class CestaController extends Controller
      * Añade una unidad del producto y vuelve a su sitio en la carta.
      *
      * @param  Request  $peticion  petición con «producto»
-     * @return RedirectResponse
+     * @return RedirectResponse|JsonResponse
      */
-    public function anadir(Request $peticion): RedirectResponse
+    public function anadir(Request $peticion): RedirectResponse|JsonResponse
     {
         $producto = Producto::enCarta()
             ->whereKey((int) $peticion->input('producto'))
@@ -67,65 +69,120 @@ class CestaController extends Controller
             ->first();
 
         if (! $producto) {
+            if ($peticion->expectsJson()) {
+                return response()->json(['mensaje' => 'Ese producto ya no está en la carta.'], 422);
+            }
+
             return redirect()->route('carta')->with('error', 'Ese producto ya no está en la carta.');
         }
 
         $volver = redirect()->to(route('carta').'#producto-'.$producto->id);
         if (! $producto->disponible) {
+            if ($peticion->expectsJson()) {
+                return response()->json(['mensaje' => "Lo sentimos: «{$producto->nombre}» se ha agotado."], 422);
+            }
+
             return $volver->with('error', "Lo sentimos: «{$producto->nombre}» se ha agotado.");
         }
 
         $unidades = ($this->cesta->unidades()[$producto->id] ?? 0) + 1;
 
         if ($aviso = $this->porQueNo($producto, $unidades)) {
+            if ($peticion->expectsJson()) {
+                return response()->json(['mensaje' => $aviso['error'].' Para pedidos grandes, consulta el teléfono del local en la ayuda.'], 422);
+            }
+
             return $volver->with($aviso);
         }
 
         $this->cesta->poner($producto, $unidades);
 
+        if ($peticion->expectsJson()) {
+            return response()->json([
+                'mensaje' => "«{$producto->nombre}» añadido a la cesta.",
+                'cantidad' => array_sum($this->cesta->unidades()),
+                'unidades' => $unidades,
+            ]);
+        }
+
         return $volver->with('estado', "Se ha añadido «{$producto->nombre}» a la cesta ({$unidades} en total).");
     }
 
     /**
-     * Cambia las unidades de una línea de la cesta.
+     * Cambia las unidades de una línea de la cesta. Responde con JSON si lo
+     * pide la carta; en otro caso vuelve a la página indicada por el formulario.
      *
      * @param  Request  $peticion  petición con «unidades»
      * @param  Producto  $producto  producto de la línea
-     * @return RedirectResponse
+     * @return RedirectResponse|JsonResponse
+     *
+     * @throws ValidationException si las unidades están fuera del intervalo permitido
      */
-    public function cambiar(Request $peticion, Producto $producto): RedirectResponse
+    public function cambiar(Request $peticion, Producto $producto): RedirectResponse|JsonResponse
     {
+        $desdeCarta = $peticion->input('origen') === 'carta';
         $peticion->validate(
-            ['unidades' => ['required', 'integer', 'between:1,'.Cesta::MAXIMO_POR_PRODUCTO]],
+            ['unidades' => ['required', 'integer', 'between:'.($desdeCarta ? '0' : '1').','.Cesta::MAXIMO_POR_PRODUCTO]],
             ['unidades.between' => 'Cada producto va de 1 a '.Cesta::MAXIMO_POR_PRODUCTO.' unidades; para no pedirlo, usa «Quitar».']
         );
 
         if (! $this->estaEnLaCesta($producto)) {
+            if ($peticion->expectsJson()) {
+                return response()->json(['mensaje' => 'Ese producto no está en tu cesta.'], 422);
+            }
+
             return $this->noEstaEnLaCesta();
         }
 
+        if ($desdeCarta && (int) $peticion->input('unidades') === 0) {
+            return $this->quitar($peticion, $producto);
+        }
+
         if ($aviso = $this->porQueNo($producto, (int) $peticion->input('unidades'))) {
+            if ($peticion->expectsJson()) {
+                return response()->json(['mensaje' => $aviso['error']], 422);
+            }
+
             return redirect()->route('cesta')->with($aviso);
         }
 
         $this->cesta->poner($producto, (int) $peticion->input('unidades'));
 
+        if ($peticion->expectsJson()) {
+            return response()->json(['mensaje' => "Cesta actualizada: «{$producto->nombre}».", 'cantidad' => array_sum($this->cesta->unidades()), 'unidades' => (int) $peticion->input('unidades')]);
+        }
+        if ($peticion->input('origen') === 'carta') {
+            return redirect()->to(route('carta').'#producto-'.$producto->id);
+        }
+
         return redirect()->route('cesta');
     }
 
     /**
-     * Quita una línea de la cesta.
+     * Quita una línea de la cesta y responde en JSON o vuelve a la carta o cesta.
      *
+     * @param  Request  $peticion  indica el formato y la página de origen
      * @param  Producto  $producto  producto de la línea
-     * @return RedirectResponse
+     * @return RedirectResponse|JsonResponse
      */
-    public function quitar(Producto $producto): RedirectResponse
+    public function quitar(Request $peticion, Producto $producto): RedirectResponse|JsonResponse
     {
         if (! $this->estaEnLaCesta($producto)) {
+            if ($peticion->expectsJson()) {
+                return response()->json(['mensaje' => 'Ese producto no está en tu cesta.'], 422);
+            }
+
             return $this->noEstaEnLaCesta();
         }
 
         $this->cesta->quitar($producto);
+
+        if ($peticion->expectsJson()) {
+            return response()->json(['mensaje' => "«{$producto->nombre}» retirado de la cesta.", 'cantidad' => array_sum($this->cesta->unidades()), 'unidades' => 0]);
+        }
+        if ($peticion->input('origen') === 'carta') {
+            return redirect()->to(route('carta').'#producto-'.$producto->id);
+        }
 
         return redirect()->route('cesta')->with('estado', "Se ha quitado «{$producto->nombre}» de la cesta.");
     }

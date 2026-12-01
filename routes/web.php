@@ -30,6 +30,7 @@ Route::get('/', [InicioController::class, 'mostrar'])->name('inicio');
 Route::get('carta', [CartaController::class, 'mostrar'])->name('carta');
 Route::view('privacidad', 'privacidad')->name('privacidad');
 Route::view('ayuda', 'ayuda')->name('ayuda');
+Route::view('creditos', 'creditos')->name('creditos');
 
 Route::controller(PedidoController::class)->prefix('pedido')->name('pedido')->group(function () {
     Route::get('/', 'formulario')->name('');

@@ -10,7 +10,7 @@
 
     @if ($lineas->isEmpty())
         <p>Todavía no has añadido nada.</p>
-        <p>Elige en la carta lo que te apetezca y vuelve aquí: verás cuántas unidades llevas de cada cosa, su precio y el total antes de enviar el pedido. Se paga al recogerlo en el local.</p>
+        <p>Elige tus platos en la carta. Podrás revisar las cantidades y el total antes de confirmar tu pedido. Pagarás al recogerlo en el local.</p>
         <a href="{{ route('carta') }}" class="btn btn-primary">Ver la carta</a>
     @else
         <x-estado-del-local :abierto="$abierto" :siguiente="$siguiente" :telefono="$telefono" />
@@ -66,8 +66,8 @@
                                 <form method="POST" action="{{ route('cesta.quitar', $producto) }}">
                                     @csrf
                                     @method('DELETE')
-                                    <button type="submit" class="btn btn-sm btn-link">
-                                        Quitar<span class="visually-hidden"> {{ $producto->nombre }}</span>
+                                    <button type="submit" class="btn btn-sm btn-link" aria-label="Quitar {{ $producto->nombre }} de la cesta">
+                                        <x-iconos.papelera />
                                     </button>
                                 </form>
                             </td>

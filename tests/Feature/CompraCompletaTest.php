@@ -48,7 +48,7 @@ class CompraCompletaTest extends TestCase
         $this->post('/cesta', ['producto' => $margherita->id]);
         $this->post('/cesta', ['producto' => $margherita->id]);
         $this->post('/cesta', ['producto' => $agua->id]);
-        $this->get('/cesta')->assertSee('Cesta (3)')->assertSee('20,50 €')->assertSee('Tramitar pedido');
+        $this->get('/cesta')->assertSee('data-contador-cesta>3</span>', false)->assertSee('20,50 €')->assertSee('Tramitar pedido');
 
         // 3. datos y confirmación
         $this->get('/pedido')->assertSee('Alérgenos: gluten.');
@@ -62,7 +62,7 @@ class CompraCompletaTest extends TestCase
 
         // 4. pedido recibido con su enlace, y la cesta vacía
         $pedido = Pedido::sole();
-        $recibido = $this->get('/pedido/recibido')->assertSee($pedido->codigo)->assertSee('Cesta (0)');
+        $recibido = $this->get('/pedido/recibido')->assertSee($pedido->codigo)->assertSee('data-contador-cesta>0</span>', false);
         preg_match('#href="([^"]+/seguimiento/[0-9a-f]{64})"#', $recibido->getContent(), $enlace);
 
         // 5. el enlace abre el seguimiento, que sigue funcionando sin la sesión
