@@ -17,6 +17,10 @@
                 <a href="{{ route('gestion.pedidos', ['vista' => 'hoy']) }}" @class(['nav-link', 'active' => $vista === 'hoy'])
                    @if ($vista === 'hoy') aria-current="page" @endif>Hoy</a>
             </li>
+            <li class="nav-item">
+                <a href="{{ route('gestion.pedidos', ['vista' => 'futuros']) }}" @class(['nav-link', 'active' => $vista === 'futuros'])
+                   @if ($vista === 'futuros') aria-current="page" @endif>Futuros</a>
+            </li>
             @if ($vista === 'buscar')
                 <li class="nav-item"><span class="nav-link active" aria-current="page">Búsqueda</span></li>
             @endif
@@ -59,41 +63,48 @@
             @switch($vista)
                 @case('pendientes') No hay pedidos pendientes. @break
                 @case('hoy') Hoy no hay pedidos para recoger. @break
+                @case('futuros') No hay pedidos para días posteriores a hoy. @break
                 @default Ningún pedido coincide con la búsqueda.
             @endswitch
         </p>
     @else
         <div class="table-responsive">
-            <table class="table table-hover align-middle">
+            <table class="table table-hover align-middle tabla-pedidos">
                 <caption class="visually-hidden">Pedidos</caption>
                 <thead>
                     <tr>
                         <th scope="col">Código</th>
-                        <th scope="col">{{ $vista === 'hoy' ? 'Recogida' : 'Hecho' }}</th>
+                        <th scope="col" class="d-none d-lg-table-cell">{{ in_array($vista, ['hoy', 'futuros'], true) ? 'Recogida' : 'Hecho' }}</th>
                         <th scope="col">Cliente</th>
-                        <th scope="col" class="text-end">Total</th>
+                        <th scope="col" class="text-end d-none d-lg-table-cell">Total</th>
                         <th scope="col">Estado</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach ($pedidos as $pedido)
+                        @php
+                            $fechaPedido = match ($vista) {
+                                'hoy' => $pedido->hora_recogida?->format('H:i') ?? 'Sin hora',
+                                'futuros' => $pedido->hora_recogida?->format('d/m/Y H:i') ?? $pedido->fecha_prevista->format('d/m/Y').' · Sin hora',
+                                default => $pedido->creado_en->format($pedido->creado_en->isToday() ? 'H:i' : 'd/m H:i'),
+                            };
+                            $importe = number_format((float) $pedido->importe, 2, ',', '.').' €';
+                        @endphp
                         <tr>
                             <td>
                                 <a href="{{ route('gestion.pedidos.detalle', $pedido) }}" class="font-monospace fw-bold">{{ $pedido->codigo }}</a>
                                 @if ($pedido->canal === 'telefono')
                                     <span class="badge text-bg-light border">Teléfono</span>
                                 @endif
+                                <small class="d-block d-lg-none text-body-secondary">{{ $fechaPedido }}</small>
                             </td>
-                            <td class="text-nowrap">
-                                @if ($vista === 'hoy')
-                                    {{ $pedido->hora_recogida?->format('H:i') ?? 'Sin hora' }}
-                                @else
-                                    {{ $pedido->creado_en->isToday() ? $pedido->creado_en->format('H:i') : $pedido->creado_en->format('d/m H:i') }}
-                                @endif
-                            </td>
+                            <td class="d-none d-lg-table-cell text-nowrap">{{ $fechaPedido }}</td>
                             <td>{{ $pedido->cliente_nombre }}</td>
-                            <td class="text-end text-nowrap">{{ number_format((float) $pedido->importe, 2, ',', '.') }} €</td>
-                            <td>{{ \App\Models\Pedido::ETIQUETAS[$pedido->estado] }}</td>
+                            <td class="text-end text-nowrap d-none d-lg-table-cell">{{ $importe }}</td>
+                            <td>
+                                <x-estado-pedido :estado="$pedido->estado" />
+                                <small class="d-block d-lg-none text-body-secondary">{{ $importe }}</small>
+                            </td>
                         </tr>
                     @endforeach
                 </tbody>

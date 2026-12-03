@@ -13,32 +13,61 @@
         <p class="mb-0">Un pedido aceptado pasa a «Listo para recoger» al salir del horno. Cuando el cliente paga y se lo
             lleva, márcalo como «Recogido y pagado»; si no viene, «No recogido», sin pago. Solo salen los pasos que tocan.</p>
     </x-gestion.ayuda>
+    @if ($alternativas)
+        <details id="cambiar-recogida" class="ayuda mb-3" @if($solicitud || $errors->has('franja') || request()->boolean('cambiar_recogida')) open @endif>
+            <summary>Cambiar la hora de recogida</summary>
+            <form class="ayuda-texto" method="POST" action="{{ route('gestion.pedidos.reprogramar', $pedido) }}">
+                @csrf
+                @if ($solicitud)<p>El cliente solicita adelantar la recogida al {{ \Illuminate\Support\Carbon::parse($solicitud->hora)->format('d/m/Y H:i') }}.</p>@endif
+                <label for="franja">Nueva fecha y hora</label>
+                <select id="franja" name="franja" required><option value="">Elige una franja</option>
+                    @foreach ($alternativas as $valor => $texto)<option value="{{ $valor }}" @selected($solicitud && $valor === $solicitud->turno_id.'|'.substr($solicitud->hora, 11, 5))>{{ $texto }}</option>@endforeach
+                </select>
+                @unless ($pedido->cliente->email)
+                    <label><input type="checkbox" name="contactado" value="1" required> He avisado al cliente por teléfono</label>
+                @endunless
+                @error('franja') <p role="alert">{{ $message }}</p> @enderror
+                <button class="btn btn-primary">Confirmar nueva hora</button>
+            </form>
+        </details>
+    @endif
 
-    <p><a href="{{ route('gestion.pedidos') }}">← Volver al panel</a></p>
+    @if ($pedido->canal === 'telefono' && $pedido->cliente->esInvitado() && $pedido->cliente->email && \Illuminate\Support\Facades\DB::table('invitaciones_telefonicas')->where('pedido_id', $pedido->id)->whereNull('cuenta_id')->exists())
+        <form method="POST" action="{{ route('gestion.pedidos.invitar', $pedido) }}" class="mb-3">
+            @csrf
+            <button class="btn btn-outline-secondary">Reenviar el enlace de cuenta</button>
+        </form>
+    @endif
+
+    <p class="d-none d-lg-block"><a href="{{ route('gestion.pedidos') }}">← Volver al panel</a></p>
 
     <div class="row g-4">
         <section class="col-lg-7" aria-labelledby="titulo-pedido">
             <h2 id="titulo-pedido" class="h5">
-                {{ \App\Models\Pedido::ETIQUETAS[$pedido->estado] }}
+                <x-estado-pedido :estado="$pedido->estado" class="fs-6" />
                 @if ($pedido->canal === 'telefono')
                     · por teléfono
                 @endif
             </h2>
+            <p class="d-flex d-lg-none flex-wrap align-items-baseline gap-2 mb-2">
+                <strong>{{ $pedido->cliente->nombre }}</strong>
+                @if ($pedido->cliente->telefono)<a href="tel:{{ $pedido->cliente->telefono }}">{{ $pedido->cliente->telefono }}</a>@endif
+            </p>
             <dl class="row mb-3">
-                <dt class="col-sm-4">Cliente</dt>
-                <dd class="col-sm-8">{{ $pedido->cliente->nombre }}</dd>
-                <dt class="col-sm-4">Teléfono</dt>
-                <dd class="col-sm-8"><a href="tel:{{ $pedido->cliente->telefono }}">{{ $pedido->cliente->telefono }}</a></dd>
+                <dt class="col-lg-4 d-none d-lg-block">Cliente</dt>
+                <dd class="col-lg-8 d-none d-lg-block">{{ $pedido->cliente->nombre }}</dd>
+                <dt class="col-lg-4 d-none d-lg-block">Teléfono</dt>
+                <dd class="col-lg-8 d-none d-lg-block"><a href="tel:{{ $pedido->cliente->telefono }}">{{ $pedido->cliente->telefono }}</a></dd>
                 <dt class="col-sm-4">Hecho</dt>
                 <dd class="col-sm-8">{{ $pedido->creado_en->format('d/m/Y H:i') }}</dd>
-                <dt class="col-sm-4">Día previsto</dt>
-                <dd class="col-sm-8">{{ $pedido->fecha_prevista->format('d/m/Y') }}</dd>
+                <dt class="col-auto col-sm-4">Día previsto</dt>
+                <dd class="col col-sm-8">{{ $pedido->fecha_prevista->format('d/m/Y') }}</dd>
                 @if ($pedido->hora_recogida)
                     <dt class="col-sm-4">Recogida</dt>
                     <dd class="col-sm-8">{{ $pedido->hora_recogida->format('H:i') }}</dd>
                 @endif
                 @if ($pedido->usuario)
-                    <dt class="col-sm-4">Decidido por</dt>
+                    <dt class="col-sm-4">{{ $pedido->canal === 'telefono' ? 'Anotado por' : 'Decidido por' }}</dt>
                     <dd class="col-sm-8">{{ $pedido->usuario->nombre }}, el {{ $pedido->decidido_en->format('d/m H:i') }}</dd>
                 @endif
                 @if ($pedido->pagado_en)
@@ -69,8 +98,8 @@
                 </tfoot>
             </table>
 
-            <p class="mb-1"><strong>Alérgenos:</strong> {{ $alergenos->isEmpty() ? 'ninguno declarado' : mb_strtolower($alergenos->implode(', ')) }}.</p>
-            <p><strong>Observaciones:</strong> {{ $pedido->observaciones ?: 'ninguna' }}.</p>
+            <p class="mb-1"><strong>Alérgenos:</strong> <x-lista-iconos-alergenos :alergenos="$alergenos" /></p>
+            <p><strong>Observaciones:</strong> {{ $pedido->observaciones ?: 'ninguna.' }}</p>
         </section>
 
         @if (isset(\App\Servicios\CambiosDeEstado::SIGUIENTES[$pedido->estado]))

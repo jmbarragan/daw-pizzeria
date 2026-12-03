@@ -67,6 +67,12 @@ class RechazarPedidosPasados extends Command
 
         $this->info($rechazados === 1 ? 'Rechazado 1 pedido pasado.' : "Rechazados {$rechazados} pedidos pasados.");
 
+        Pedido::whereIn('estado', ['aceptado', 'listo'])
+            ->whereDate('fecha_prevista', '<=', today())
+            ->whereNotExists(fn ($consulta) => $consulta->selectRaw('1')->from('horarios')
+                ->whereColumn('dia', 'pedidos.fecha_prevista')->where('fin_real', '>', now()))
+            ->update(['estado' => 'no_recogido', 'cerrado_en' => now(), 'cierre_automatico' => true]);
+
         return self::SUCCESS;
     }
 
@@ -82,7 +88,9 @@ class RechazarPedidosPasados extends Command
         $hoyCerrado = Horario::whereDate('dia', today())->exists() && $calendario->franjas(today()) === [];
 
         return $pendientes
-            ->filter(fn (Pedido $pedido) => $pedido->fecha_prevista->lt(today()) || $hoyCerrado)
+            ->filter(fn (Pedido $pedido) => $pedido->fecha_prevista->lt(today())
+                ? $calendario->franjas($pedido->fecha_prevista) === []
+                : $hoyCerrado)
             ->values()
             ->all();
     }

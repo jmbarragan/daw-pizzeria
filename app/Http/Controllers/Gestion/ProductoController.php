@@ -11,6 +11,7 @@ use App\Http\Requests\Gestion\ProductoRequest;
 use App\Models\Alergeno;
 use App\Models\Categoria;
 use App\Models\Producto;
+use App\Servicios\Fotografias;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -27,13 +28,6 @@ use Illuminate\View\View;
 class ProductoController extends Controller
 {
     /**
-     * Código de MySQL cuando una clave externa impide borrar una fila.
-     *
-     * @var int
-     */
-    private const FILA_CON_HIJOS = 1451;
-
-    /**
      * Productos por categoría y nombre, 15 por página (RNF-03). La búsqueda y
      * el filtro se conservan al pasar de página.
      *
@@ -45,7 +39,7 @@ class ProductoController extends Controller
         $buscar = trim((string) $peticion->query('buscar', ''));
         $categoria = (int) $peticion->query('categoria', 0);
 
-        $productos = Producto::with('categoria')
+        $productos = Producto::with(['categoria', 'alergenos'])
             ->join('categorias', 'categorias.id', '=', 'productos.categoria_id')
             ->select('productos.*')
             ->when($buscar !== '', fn (Builder $consulta) => $consulta->where('productos.nombre', 'like', '%'.$this->literal($buscar).'%'))
@@ -83,6 +77,7 @@ class ProductoController extends Controller
     {
         $producto = DB::transaction(function () use ($peticion) {
             $producto = Producto::create($peticion->datos());
+            Fotografias::asociar($producto, $peticion->file('fotografia'), $peticion->input('credito_fotografia'));
             $producto->alergenos()->sync($peticion->alergenos());
 
             return $producto;
@@ -114,6 +109,7 @@ class ProductoController extends Controller
     {
         DB::transaction(function () use ($peticion, $producto) {
             $producto->update($peticion->datos());
+            Fotografias::asociar($producto, $peticion->file('fotografia'), $peticion->input('credito_fotografia'));
             $producto->alergenos()->sync($peticion->alergenos());
         });
 
@@ -147,7 +143,7 @@ class ProductoController extends Controller
 
         return redirect()->route('gestion.carta')->with('estado',
             "«{$producto->nombre}» ya se ha vendido, así que se ha retirado de la carta en lugar de borrarse. "
-            .'Los pedidos antiguos lo conservan, y puedes recuperarlo con «Volver a la carta».');
+            .'Los pedidos antiguos lo conservan. Puedes volver a ofrecerlo pulsando su estado en el listado.');
     }
 
     /**
@@ -158,9 +154,30 @@ class ProductoController extends Controller
      */
     public function volver(Producto $producto): RedirectResponse
     {
+        abort_unless(auth('personal')->user()->esAdministrador(), 403);
         $producto->update(['retirado_en' => null]);
 
         return redirect()->route('gestion.carta')->with('estado', "«{$producto->nombre}» vuelve a estar en la carta.");
+    }
+
+    /**
+     * Cambia solo el estado comercial del producto.
+     *
+     * @param  Request  $peticion  estado que se ha confirmado en el listado
+     * @param  Producto  $producto  producto de la dirección
+     * @return RedirectResponse
+     */
+    public function estado(Request $peticion, Producto $producto): RedirectResponse
+    {
+        $datos = $peticion->validate(['estado' => ['required', 'in:disponible,agotado,retirado']]);
+        $administrador = $peticion->user('personal')->esAdministrador();
+        abort_if(! $administrador && ($producto->retirado_en || $datos['estado'] === 'retirado'), 403);
+        $producto->update([
+            'disponible' => $datos['estado'] === 'disponible',
+            'retirado_en' => $datos['estado'] === 'retirado' ? ($producto->retirado_en ?? now()) : null,
+        ]);
+
+        return back()->with('estado', "Estado de «{$producto->nombre}» guardado.");
     }
 
     /**

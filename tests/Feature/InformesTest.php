@@ -42,7 +42,7 @@ class InformesTest extends TestCase
         parent::setUp();
         $this->travelTo(Carbon::parse('2026-11-06 22:00'));
         $this->sembrar();
-        $this->actingAs(Usuario::findOrFail(2), 'personal');
+        $this->actingAs(Usuario::findOrFail(1), 'personal');
     }
 
     /**

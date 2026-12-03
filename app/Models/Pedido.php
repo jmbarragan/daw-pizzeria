@@ -49,6 +49,17 @@ class Pedido extends Model
         'no_recogido' => 'No recogido',
     ];
 
+    /** Colores de los estados que comparten el seguimiento y el listado de gestión. */
+    const COLORES_ESTADO = [
+        'pendiente' => 'warning',
+        'aceptado' => 'primary',
+        'listo' => 'info',
+        'recogido' => 'success',
+        'rechazado' => 'danger',
+        'cancelado' => 'secondary',
+        'no_recogido' => 'dark',
+    ];
+
     /**
      * Columna con el momento en que se hizo el pedido; sustituye a la
      * created_at de Laravel.

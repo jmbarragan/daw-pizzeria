@@ -84,7 +84,7 @@ class CalendarioTest extends TestCase
     }
 
     /**
-     * La hora de cierre ya es cerrado; el pedido pasa al jueves, saltando el miércoles cerrado.
+     * A la hora de cierre el local ya está cerrado; el pedido pasa al jueves, saltando el miércoles cerrado.
      *
      * @return void
      */
@@ -119,6 +119,23 @@ class CalendarioTest extends TestCase
 
         $this->assertNull($this->calendario->siguienteApertura($ahora));
         $this->assertNull($this->calendario->fechaPrevista($ahora));
+    }
+
+    /**
+     * El viernes de madrugada la recogida sigue perteneciendo al turno del jueves.
+     *
+     * @return void
+     */
+    public function test_recogida_de_madrugada(): void
+    {
+        Horario::whereDate('dia', '2026-11-26')->update(['hora_cierre' => '01:00']);
+        $ahora = $this->a('2026-11-27 00:05');
+        $turno = $this->calendario->turnoAbierto($ahora);
+        $this->assertNotNull($turno);
+        $this->assertSame('2026-11-26', $this->calendario->fechaPrevista($ahora)?->toDateString());
+        $this->assertArrayHasKey('00:15', $this->calendario->franjas($turno->dia, $ahora));
+        $this->assertSame('2026-11-27 00:15:00', $turno->fechaDeRecogida('00:15'));
+        $this->assertNull($this->calendario->turnoAbierto($this->a('2026-11-27 01:00')));
     }
 
     /**

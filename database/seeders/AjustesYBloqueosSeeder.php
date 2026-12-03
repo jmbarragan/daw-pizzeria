@@ -32,7 +32,10 @@ class AjustesYBloqueosSeeder extends Seeder
             ['direccion_local', 'Calle Mayor, 12', true, 'Dirección donde se recogen los pedidos'],
             ['maximo_pizzas', '20', true, 'Pizzas por pedido a partir de las cuales hay que llamar al local'],
             ['politica_privacidad', 'Responsable: La Focaccia di Trevi. Finalidad: gestionar tu pedido y avisarte de su estado. '
-                .'Conservamos tu teléfono y tu correo 30 días después de cerrar el pedido, salvo que tengas cuenta.',
+                .'Conservamos tu teléfono y tu correo 30 días después de cerrar el pedido, salvo que tengas cuenta.'
+                ."\n\nCorreo recordado en este dispositivo\n"
+                .'Si marcas «Recordar mi correo», el navegador podrá rellenarlo durante 30 días. '
+                .'Puedes olvidarlo desmarcando la casilla en la pantalla de acceso. Seguirás entrando con tu contraseña.',
                 true, 'Texto de la política de privacidad'],
             ['smtp_servidor', 'smtp.gmail.com', false, 'Servidor de correo saliente'],
             ['smtp_puerto', '587', false, 'Puerto del servidor de correo (STARTTLS)'],

@@ -6,7 +6,17 @@ Proyecto de fin de ciclo de DAW, curso 2026/27.
 
 ## Estado
 
-Versión 0.7.0. Ya se puede hacer un pedido de principio a fin: el cliente lo envía desde la carta y lo sigue con su enlace, y el personal lo acepta con una hora, lo prepara y lo cobra al recogerlo. También se apuntan pedidos por teléfono, y el cliente recibe un correo en cada paso. Quien quiera puede crear una cuenta para ver sus pedidos y repetirlos. El personal gestiona además los clientes y consulta los informes, en pantalla o en PDF, y el administrador lleva las cuentas del personal y los ajustes del local. Hay ayuda para el cliente y en cada pantalla de la gestión. Se instala con `make start` (en Windows, `iniciar.ps1`), que pone Docker si hace falta. La versión publicada está en https://pizzeria-daw.barraganes.es. La portada y la carta llevan fotos, iconos y tipografía propia, y la cesta enseña al momento lo que se añade. Las pantallas públicas pasan el W3C y el TAW, con contraste AA.
+Versión 1.0.0, la que se entrega. Un pedido va de principio a fin: el cliente lo hace desde la carta y lo sigue con su enlace; en el local se acepta con una hora, se prepara y se cobra al recogerlo. Los pedidos por teléfono se apuntan a mano, y el cliente recibe un correo en cada paso. Si quiere, se crea una cuenta para ver sus pedidos y repetirlos. El personal lleva también los clientes y los informes (en pantalla o en PDF), y el administrador, las cuentas del personal y los ajustes del local. Hay ayuda para el cliente y en cada pantalla de la gestión.
+
+Se instala con `make start` (en Windows, `iniciar.ps1`), que pone Docker si falta. La versión publicada está en https://pizzeria-daw.barraganes.es. Las pantallas públicas pasan el W3C y el TAW, con contraste AA.
+
+Lo nuevo desde la 0.7.0:
+
+- Fotos en todos los platos y pictogramas para los alérgenos.
+- Turnos que se repiten cada día o cada semana, y que pueden acabar pasada la medianoche.
+- Si el local abre antes de la hora de recogida, el cliente puede pedir que se la adelanten.
+- Los pedidos que no se recogen se cierran solos, y los administradores reciben un resumen antes de abrir.
+- Usuarios, ajustes y desbloqueos van con un rol de MySQL aparte, que solo se activa en esas pantallas.
 
 ## Ponerlo en marcha
 
@@ -45,9 +55,18 @@ php artisan basedatos:permisos
 php artisan db:seed --database=admin
 ```
 
-La orden de permisos da a cada usuario de MySQL lo suyo y hay que repetirla si una migración añade tablas. Para trabajar hacen falta tres terminales: `php artisan serve` (la web, en http://localhost:8000), `php artisan queue:work` (los correos) y `php artisan schedule:work` (el rechazo de los pedidos pasados, cada 15 minutos). Los correos se ven en Mailpit, en http://localhost:8025.
+La orden de permisos da a cada usuario de MySQL lo suyo y hay que repetirla si una migración añade tablas. Para trabajar hacen falta tres terminales: `php artisan serve` (la web, en http://localhost:8000), `php artisan queue:work` (los correos) y `php artisan schedule:work` (cada 15 minutos rechaza los pedidos pasados y cierra los que no se recogen). Los correos se ven en Mailpit, en http://localhost:8025.
 
 La cola tiene que trabajar con la conexión de gestión para poder usar el servidor de correo de los ajustes: `DB_CONNECTION=gestion php artisan queue:work` (en PowerShell, `$env:DB_CONNECTION='gestion'` antes de la orden). Con la conexión de la web también funciona, pero los correos salen siempre por las variables `MAIL_*`.
+
+### Comprobar el correo con Mailpit
+
+1. Deja activo el correo de la instalación. En Docker arranca con Mailpit. Si se configuró un SMTP externo, entra en **Gestión > Ajustes**, marca **Restablecer el correo de la instalación** y confirma con la contraseña de gestión.
+2. Desde la web, añade un producto y haz un pedido con una dirección de prueba, como `cliente@example.test`. Abre el panel web de Mailpit en http://localhost:8025 (o en el puerto de `MAILPIT_PUERTO_PANEL`, si lo has cambiado).
+3. Busca el mensaje por destinatario o por asunto. Abre el de recepción y comprueba el código del pedido, el resumen y el enlace de seguimiento. Si creas la cuenta del pedido, abre también el correo de confirmación, pulsa su enlace e inicia sesión como cliente. Los enlaces deben apuntar a la misma dirección y puerto que la web de pruebas.
+4. Si no llega, mira que la cola esté en marcha (`docker compose ps`) y, si la lanzas desde el equipo, con la conexión de gestión. Los envíos fallidos salen en `php artisan queue:failed` y se reintentan con `php artisan queue:retry ID`.
+
+Para usar Gmail hace falta una [contraseña de aplicación](https://support.google.com/accounts/answer/185833), con la verificación en dos pasos activada: `smtp.gmail.com`, puerto 587 con STARTTLS.
 
 Las cuentas del personal de los datos de prueba están en `database/seeders/PersonalYClientesSeeder.php`.
 

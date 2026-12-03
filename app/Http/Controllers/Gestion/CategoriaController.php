@@ -11,6 +11,8 @@ use App\Http\Requests\Gestion\CategoriaRequest;
 use App\Models\Categoria;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
@@ -21,13 +23,6 @@ use Illuminate\View\View;
 class CategoriaController extends Controller
 {
     /**
-     * Código de MySQL cuando una clave externa impide borrar una fila.
-     *
-     * @var int
-     */
-    private const FILA_CON_HIJOS = 1451;
-
-    /**
      * Categorías en el orden en que salen en la carta, con cuántos productos tienen.
      *
      * @return View
@@ -35,7 +30,8 @@ class CategoriaController extends Controller
     public function listado(): View
     {
         return view('gestion.carta.categorias', [
-            'categorias' => Categoria::withCount('productos')->orderBy('orden')->orderBy('nombre')->paginate(15),
+            'categorias' => Categoria::with(['productos' => fn ($productos) => $productos
+                ->select('id', 'categoria_id', 'nombre')->orderBy('nombre')])->orderBy('orden')->orderBy('nombre')->paginate(15),
         ]);
     }
 
@@ -61,14 +57,11 @@ class CategoriaController extends Controller
      */
     public function guardar(CategoriaRequest $peticion): RedirectResponse
     {
-        $categoria = Categoria::create($peticion->datos());
-
-        return redirect()->route('gestion.carta.categorias')
-            ->with('estado', "Categoría «{$categoria->nombre}» creada.");
+        return $this->colocar($peticion, new Categoria);
     }
 
     /**
-     * Formulario de modificación.
+     * Carga la posición y visibilidad de la categoría elegida.
      *
      * @param  Categoria  $categoria  categoría de la dirección
      * @return View
@@ -87,10 +80,111 @@ class CategoriaController extends Controller
      */
     public function actualizar(CategoriaRequest $peticion, Categoria $categoria): RedirectResponse
     {
-        $categoria->update($peticion->datos());
+        return $this->colocar($peticion, $categoria);
+    }
 
-        return redirect()->route('gestion.carta.categorias')
-            ->with('estado', "Categoría «{$categoria->nombre}» guardada.");
+    /**
+     * Muestra u oculta la categoría sin cambiar su posición ni su contenido.
+     *
+     * @param  Request  $peticion  visibilidad confirmada en el listado
+     * @param  Categoria  $categoria  categoría de la dirección
+     * @return RedirectResponse
+     */
+    public function visibilidad(Request $peticion, Categoria $categoria): RedirectResponse
+    {
+        $datos = $peticion->validate(['activa' => ['required', 'boolean']]);
+        $categoria->update(['activa' => $datos['activa']]);
+
+        return back()->with('estado', "Visibilidad de «{$categoria->nombre}» guardada.");
+    }
+
+    /**
+     * Intercambia una categoría con su vecina y numera el listado desde uno.
+     *
+     * @param  Request  $peticion  dirección del desplazamiento
+     * @param  Categoria  $categoria  categoría que se mueve
+     * @return RedirectResponse
+     */
+    public function mover(Request $peticion, Categoria $categoria): RedirectResponse
+    {
+        $datos = $peticion->validate(['direccion' => ['required', 'in:subir,bajar']]);
+        DB::transaction(function () use ($datos, $categoria) {
+            $filas = Categoria::orderBy('orden')->lockForUpdate()->get();
+            $orden = $filas->modelKeys();
+            $actual = array_search($categoria->id, $orden, true);
+            abort_if($actual === false, 404);
+            $vecina = $actual + ($datos['direccion'] === 'subir' ? -1 : 1);
+            if (isset($orden[$vecina])) {
+                [$orden[$actual], $orden[$vecina]] = [$orden[$vecina], $orden[$actual]];
+            }
+            $salto = (int) $filas->max('orden') + count($orden) + 1;
+            Categoria::query()->increment('orden', $salto);
+            foreach ($orden as $posicion => $id) {
+                Categoria::whereKey($id)->update(['orden' => $posicion + 1]);
+            }
+        }, 3);
+
+        return back()->with('estado', 'Orden de las categorías guardado.');
+    }
+
+    /**
+     * Reserva la posición y aplica la elección sobre el orden que vio el empleado.
+     *
+     * @param  CategoriaRequest  $peticion  Número de orden y opción elegida.
+     * @param  Categoria  $categoria  Categoría nueva o existente.
+     * @return RedirectResponse Formulario de confirmación o listado de la carta.
+     */
+    private function colocar(CategoriaRequest $peticion, Categoria $categoria): RedirectResponse
+    {
+        $datos = $peticion->datos();
+
+        return DB::transaction(function () use ($peticion, $categoria, $datos) {
+            $filas = Categoria::orderBy('orden')->orderBy('nombre')->lockForUpdate()->get();
+            $siguiente = $datos['orden'];
+            $cambios = [];
+            $ocupantes = [];
+            foreach ($filas as $fila) {
+                if ($fila->is($categoria) || $fila->orden < $datos['orden']) {
+                    continue;
+                }
+                if ($fila->orden > $siguiente) {
+                    break;
+                }
+                if ($fila->orden == $datos['orden']) {
+                    $ocupantes[] = $fila->id;
+                }
+                $cambios[$fila->id] = ['nombre' => $fila->nombre, 'antes' => $fila->orden, 'despues' => ++$siguiente];
+            }
+
+            if ($ocupantes) {
+                $firma = hash('sha256', serialize([$categoria->id, $cambios]));
+                $accion = $peticion->input('colocacion');
+                if ($peticion->input('orden_visto') !== $firma || ! in_array($accion, ['insertar', 'ocultar'], true)
+                    || ($accion === 'insertar' && $siguiente > 255)) {
+                    return back()->withInput()->with('orden_ocupado', compact('firma', 'cambios', 'ocupantes', 'siguiente'));
+                }
+                if ($accion === 'ocultar') {
+                    Categoria::whereKey($ocupantes)->update(['activa' => false, 'orden' => (int) $filas->max('orden') + 1]);
+                } else {
+                    if ($categoria->exists) {
+                        Categoria::whereKey($categoria->id)->update(['orden' => (int) $filas->max('orden') + 2]);
+                    }
+                    foreach (array_reverse($cambios, true) as $id => $cambio) {
+                        Categoria::whereKey($id)->update(['orden' => $cambio['despues']]);
+                    }
+                }
+            }
+            $verbo = $categoria->exists ? 'guardada' : 'creada';
+            $categoria->fill($datos);
+            if ($categoria->exists && $ocupantes && $accion === 'insertar') {
+                Categoria::whereKey($categoria->id)->update($datos);
+            } else {
+                $categoria->save();
+            }
+
+            return redirect()->route('gestion.carta.categorias')
+                ->with('estado', "Categoría «{$categoria->nombre}» {$verbo}.");
+        }, 3);
     }
 
     /**

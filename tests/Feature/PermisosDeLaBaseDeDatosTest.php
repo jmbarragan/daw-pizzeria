@@ -47,8 +47,11 @@ class PermisosDeLaBaseDeDatosTest extends TestCase
             'gestión acepta un pedido' => ['gestion', "UPDATE pedidos SET estado = 'aceptado', usuario_id = 1, horario_id = 1, decidido_en = NOW(),
                                                    hora_recogida = NOW() WHERE id = 1 AND estado = 'pendiente'"],
             'gestión consulta el personal' => ['gestion', 'SELECT COUNT(*) FROM usuarios'],
-            'gestión cambia la política de privacidad' => ['gestion', "UPDATE ajustes SET valor = 'Texto nuevo' WHERE clave = 'politica_privacidad'"],
-            'gestión levanta un bloqueo de IP' => ['gestion', 'UPDATE bloqueos_ip SET desbloqueado_por = 1, desbloqueado_en = NOW() WHERE id = 1'],
+            'gestión cambia una contraseña' => ['gestion', "UPDATE usuarios SET contrasena = 'x' WHERE id = 1"],
+            'encargado da de alta personal' => ['encargado', "INSERT INTO usuarios (nombre, email, contrasena) VALUES ('Ana Gil', 'ana@focaccia.example', 'x')"],
+            'encargado cambia el rol' => ['encargado', "UPDATE usuarios SET rol = 'administrador' WHERE id = 1"],
+            'encargado cambia la política de privacidad' => ['encargado', "UPDATE ajustes SET valor = 'Texto nuevo' WHERE clave = 'politica_privacidad'"],
+            'encargado levanta un bloqueo de IP' => ['encargado', 'UPDATE bloqueos_ip SET desbloqueado_por = 1, desbloqueado_en = NOW() WHERE id = 1'],
             'gestión guarda un enlace de recuperación' => ['gestion', "INSERT INTO password_reset_tokens (email, token) VALUES ('ana@focaccia.example', 'x')"],
             'web lee la carta' => ['web', 'SELECT COUNT(*) FROM productos WHERE retirado_en IS NULL'],
             'web registra un cliente' => ['web', "INSERT INTO clientes (nombre, telefono, email) VALUES ('Prueba', '+34100000099', 'prueba@correo.example')"],
@@ -74,6 +77,11 @@ class PermisosDeLaBaseDeDatosTest extends TestCase
             'gestión no borra pedidos' => ['gestion', 'DELETE FROM pedidos WHERE id = 1'],
             'gestión no borra líneas' => ['gestion', 'DELETE FROM lineas_pedido WHERE pedido_id = 1'],
             'gestión no borra usuarios' => ['gestion', 'DELETE FROM usuarios WHERE id = 1'],
+            'gestión no da de alta personal' => ['gestion', "INSERT INTO usuarios (nombre, email, contrasena) VALUES ('Ana Gil', 'ana@focaccia.example', 'x')"],
+            'gestión no cambia el rol' => ['gestion', "UPDATE usuarios SET rol = 'administrador' WHERE id = 1"],
+            'gestión no cambia los ajustes' => ['gestion', "UPDATE ajustes SET valor = 'Texto nuevo' WHERE clave = 'politica_privacidad'"],
+            'gestión no levanta bloqueos' => ['gestion', 'UPDATE bloqueos_ip SET desbloqueado_en = NOW() WHERE id = 1'],
+            'encargado no borra usuarios' => ['encargado', 'DELETE FROM usuarios WHERE id = 1'],
             'gestión no borra bloqueos' => ['gestion', 'DELETE FROM bloqueos_ip WHERE id = 1'],
             'gestión no cambia la estructura' => ['gestion', 'ALTER TABLE productos ADD COLUMN x INT'],
             'web no lee los ajustes privados' => ['web', 'SELECT * FROM ajustes'],
@@ -92,7 +100,7 @@ class PermisosDeLaBaseDeDatosTest extends TestCase
     /**
      * La conexión puede ejecutar la operación: si falla, no es por permisos.
      *
-     * @param  string  $conexion  web, gestion o informes
+     * @param  string  $conexion  web, gestion, encargado o informes
      * @param  string  $sentencia  SQL que debe estar permitido
      * @return void
      */
@@ -107,7 +115,7 @@ class PermisosDeLaBaseDeDatosTest extends TestCase
     /**
      * La conexión no puede ejecutar la operación: MySQL la deniega por permisos.
      *
-     * @param  string  $conexion  web, gestion o informes
+     * @param  string  $conexion  web, gestion, encargado o informes
      * @param  string  $sentencia  SQL que debe estar prohibido
      * @return void
      */
@@ -124,13 +132,17 @@ class PermisosDeLaBaseDeDatosTest extends TestCase
      * pruebas hasta la siguiente ejecución, que la vuelve a crear. La prueba
      * fallaría igualmente, que es lo que importa.
      *
-     * @param  string  $conexion  nombre de la conexión de Laravel
+     * «encargado» es la conexión de gestión con el rol del encargado activado,
+     * como en las pantallas del administrador.
+     *
+     * @param  string  $conexion  nombre de la conexión de Laravel, o «encargado»
      * @param  string  $sentencia  SQL que se prueba
      * @return int|null código de error de MySQL, o null si no hubo error
      */
     private function ejecutar(string $conexion, string $sentencia): ?int
     {
-        $bd = DB::connection($conexion);
+        $bd = DB::connection($conexion === 'encargado' ? 'gestion' : $conexion);
+        $bd->statement($conexion === 'encargado' ? "SET ROLE 'rol_empleado', 'rol_encargado'" : 'SET ROLE DEFAULT');
         $bd->beginTransaction();
         try {
             $bd->statement($sentencia);

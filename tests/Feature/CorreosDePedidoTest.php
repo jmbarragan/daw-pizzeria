@@ -17,10 +17,13 @@ use App\Notifications\PedidoRecibido;
 use App\Servicios\CambiosDeEstado;
 use App\Servicios\RegistroDePedidos;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
 /**
@@ -115,7 +118,22 @@ class CorreosDePedidoTest extends TestCase
         $this->assertSame("Hemos recibido tu pedido ({$pedido->codigo})", $correo->subject);
         $this->assertContains('2 × Margherita: 19,00 €', $correo->introLines);
         $this->assertContains('**Total: 19,00 €**, que se paga en el local al recogerlo.', $correo->introLines);
-        $this->assertSame("https://pedidos.focaccia.example/seguimiento/{$pedido->token_seguimiento}", $correo->actionUrl);
+        $enlace = "https://pedidos.focaccia.example/seguimiento/{$pedido->token_seguimiento}";
+        $this->assertSame($enlace, $correo->actionUrl);
+
+        $html = (string) $correo->render();
+        $this->assertStringContainsString('class="fondo-correo"', $html);
+        $this->assertStringContainsString('href="'.$enlace.'"', $html);
+        $this->assertStringNotContainsString('<style', $html);
+
+        $texto = (string) app(Markdown::class)->renderText($correo->markdown, $correo->data());
+        $this->assertStringContainsString('2 × Margherita: 19,00 €', $texto);
+        $this->assertStringContainsString($enlace, $texto);
+
+        $correoParaElBuzon = (new Email)->html($html)->text($texto);
+        event(new MessageSending($correoParaElBuzon));
+        $this->assertStringStartsWith('<div class="fondo-correo"', (string) $correoParaElBuzon->getHtmlBody());
+        $this->assertSame($texto, $correoParaElBuzon->getTextBody());
     }
 
     /**

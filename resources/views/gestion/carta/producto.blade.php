@@ -27,7 +27,7 @@
         </p>
     @endif
 
-    <form method="POST" novalidate style="max-width: 40rem"
+    <form method="POST" enctype="multipart/form-data" novalidate style="max-width: 40rem"
           action="{{ $existe ? route('gestion.carta.productos.actualizar', $producto) : route('gestion.carta.productos.guardar') }}">
         @csrf
         @if ($existe)
@@ -53,6 +53,17 @@
             @enderror
         </div>
 
+        <div class="mb-3">
+            <label for="fotografia" class="form-label">Fotografía del producto</label>
+            @if ($producto->fotografia)
+                <img class="d-block rounded mb-2" width="120" alt="{{ $producto->nombre }}" src="{{ route('carta.foto', $producto->fotografia.'-320.webp') }}">
+            @endif
+            <input id="fotografia" type="file" class="form-control" name="fotografia" accept="image/jpeg,image/png,image/webp">
+            @error('fotografia') <div class="text-danger">{{ $message }}</div> @enderror
+            <label for="credito_fotografia" class="form-label mt-2">Autoría y licencia de la imagen</label>
+            <input id="credito_fotografia" name="credito_fotografia" class="form-control" maxlength="255" value="{{ old('credito_fotografia', $producto->credito_fotografia) }}">
+            @error('credito_fotografia') <div class="text-danger">{{ $message }}</div> @enderror
+        </div>
         <div class="row g-3 mb-3">
             <div class="col-sm-7">
                 <label for="categoria_id" class="form-label">Categoría</label>
@@ -92,7 +103,7 @@
                         <div class="form-check">
                             <input type="checkbox" id="alergeno-{{ $alergeno->id }}" name="alergenos[]" value="{{ $alergeno->id }}"
                                    class="form-check-input" @checked(in_array($alergeno->id, $alergenosMarcados, true))>
-                            <label for="alergeno-{{ $alergeno->id }}" class="form-check-label">{{ $alergeno->nombre }}</label>
+                            <label for="alergeno-{{ $alergeno->id }}" class="form-check-label"><x-alergeno :nombre="$alergeno->nombre" /></label>
                         </div>
                     </div>
                 @endforeach

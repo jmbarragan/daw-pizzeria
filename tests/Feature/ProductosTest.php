@@ -11,7 +11,9 @@ use App\Models\Categoria;
 use App\Models\Producto;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -21,6 +23,27 @@ use Tests\TestCase;
  */
 class ProductosTest extends TestCase
 {
+    /**
+     * Al subir una foto se guardan dos copias WebP y el crédito que acompaña a la imagen.
+     *
+     * @return void
+     */
+    public function test_fotografia_de_la_carta(): void
+    {
+        $disco = Storage::fake('local');
+        $foto = UploadedFile::fake()->image('margherita.jpg', 800, 400);
+        $this->post('/gestion/carta/productos', [
+            'nombre' => 'Margherita', 'categoria_id' => $this->pizzas->id, 'precio' => '9,50',
+            'fotografia' => $foto, 'credito_fotografia' => 'Fotografía propia del local',
+        ])->assertSessionHasNoErrors();
+        $pizza = Producto::where('nombre', 'Margherita')->sole();
+        foreach ([320, 640] as $ancho) {
+            $imagen = getimagesize($disco->path("fotos/{$pizza->fotografia}-{$ancho}.webp"));
+            $this->assertSame([$ancho, 'image/webp'], [$imagen[0], $imagen['mime']]);
+        }
+        $this->assertSame('Fotografía propia del local', $pizza->credito_fotografia);
+    }
+
     use RefreshDatabase;
 
     /**
@@ -51,7 +74,7 @@ class ProductosTest extends TestCase
             'nombre' => 'Elena Navarro',
             'email' => 'elena.navarro@focaccia.example',
             'contrasena' => $this->contrasenaDePrueba(),
-            'rol' => Usuario::ROL_EMPLEADO,
+            'rol' => Usuario::ROL_ADMINISTRADOR,
             'activo' => true,
         ]), 'personal');
 
@@ -200,7 +223,7 @@ class ProductosTest extends TestCase
 
         $this->delete("/gestion/carta/productos/{$diavola->id}")
             ->assertSessionHas('estado', '«Diavola» ya se ha vendido, así que se ha retirado de la carta en lugar de borrarse. '
-                .'Los pedidos antiguos lo conservan, y puedes recuperarlo con «Volver a la carta».');
+                .'Los pedidos antiguos lo conservan. Puedes volver a ofrecerlo pulsando su estado en el listado.');
 
         $this->assertNotNull($diavola->refresh()->retirado_en);
         $this->assertSame(1, DB::table('lineas_pedido')->where(['producto_id' => $diavola->id, 'nombre_producto' => 'Diavola'])->count());

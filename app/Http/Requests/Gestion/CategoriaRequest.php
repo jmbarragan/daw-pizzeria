@@ -40,7 +40,7 @@ class CategoriaRequest extends FormRequest
         return [
             'nombre' => ['required', ...ReglasDeDatos::nombre(40),
                 Rule::unique('categorias', 'nombre')->ignore($categoria instanceof Categoria ? $categoria->id : null)],
-            'orden' => ['required', 'integer', 'between:0,255'],
+            'orden' => ['required', 'integer', 'between:1,255'],
             'activa' => ['boolean'],
         ];
     }
@@ -54,7 +54,7 @@ class CategoriaRequest extends FormRequest
     {
         return [
             'nombre.unique' => 'Ya hay una categoría con ese nombre.',
-            'orden.between' => 'El orden va de 0 a 255; las categorías con número más bajo salen antes.',
+            'orden.between' => 'El orden va de 1 a 255; las categorías con número más bajo salen antes.',
         ];
     }
 

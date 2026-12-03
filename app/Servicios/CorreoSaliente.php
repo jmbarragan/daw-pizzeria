@@ -7,6 +7,7 @@
 namespace App\Servicios;
 
 use App\Models\Ajuste;
+use Illuminate\Container\Attributes\Singleton;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\QueryException;
 use Illuminate\Mail\MailManager;
@@ -21,8 +22,12 @@ use Illuminate\Support\Facades\Log;
  * defecto: la cola trabaja con «gestion», que puede leer los ajustes; la zona
  * pública no puede, y entonces también se queda con el .env.
  */
+#[Singleton]
 class CorreoSaliente
 {
+    /** @var array<string, mixed>|null Valores del transporte con que arrancó la cola. */
+    private ?array $original = null;
+
     /**
      * Ajustes que forman el servidor de correo.
      *
@@ -49,6 +54,12 @@ class CorreoSaliente
             return false;
         }
 
+        if ($this->original !== null) {
+            config($this->original);
+            $this->correo->purge('smtp');
+            $this->original = null;
+        }
+
         $ajustes = $this->leer();
         if (count(array_filter($ajustes, fn (?string $valor) => $valor !== null && $valor !== '')) < count(self::CLAVES)) {
             return false;
@@ -64,14 +75,19 @@ class CorreoSaliente
         }
 
         $puerto = (int) $ajustes['smtp_puerto'];
+        $this->original = ['mail.mailers.smtp' => config('mail.mailers.smtp'), 'mail.from' => config('mail.from')];
         config([
             'mail.mailers.smtp.host' => $ajustes['smtp_servidor'],
             'mail.mailers.smtp.port' => $puerto,
             'mail.mailers.smtp.username' => $ajustes['smtp_usuario'],
             'mail.mailers.smtp.password' => $contrasena,
+            'mail.mailers.smtp.url' => null,
             // 465 es SMTP sobre TLS desde el principio; el resto, STARTTLS si el servidor lo ofrece
             'mail.mailers.smtp.scheme' => $puerto === 465 ? 'smtps' : 'smtp',
         ]);
+        if (filter_var($ajustes['smtp_usuario'], FILTER_VALIDATE_EMAIL)) {
+            config(['mail.from.address' => $ajustes['smtp_usuario']]);
+        }
         // el transporte ya creado se descarta para que el siguiente correo use estos datos
         $this->correo->purge('smtp');
 

@@ -35,9 +35,8 @@ class Calendario
     {
         $ahora ??= now();
 
-        return Horario::whereDate('dia', $ahora->toDateString())
-            ->where('hora_apertura', '<=', $ahora->format('H:i:s'))
-            ->where('hora_cierre', '>', $ahora->format('H:i:s'))
+        return Horario::where('inicio_real', '<=', $ahora)
+            ->where('fin_real', '>', $ahora)
             ->first();
     }
 
@@ -65,7 +64,30 @@ class Calendario
     {
         $ahora ??= now();
 
-        return $this->desde($ahora, 'hora_cierre')->first()?->dia;
+        foreach (Horario::where('fin_real', '>', $ahora)->orderBy('inicio_real')->cursor() as $turno) {
+            if ($this->franjas($turno->dia, $ahora) !== []) {
+                return $turno->dia;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Primer día civil que el cliente puede elegir, incluida la madrugada de un turno anterior.
+     *
+     * @param  Fecha|null  $jornada  fecha de apertura del servicio
+     * @return Carbon|null
+     */
+    public function primeraRecogida(?Fecha $jornada): ?Carbon
+    {
+        if ($jornada) {
+            foreach ($this->franjas($jornada) as $hora => $turno) {
+                return Carbon::parse($turno->fechaDeRecogida($hora));
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -108,8 +130,8 @@ class Calendario
         $franjas = [];
 
         foreach (Horario::whereDate('dia', $dia->toDateString())->orderBy('hora_apertura')->get() as $turno) {
-            $hora = Carbon::parse($dia->toDateString().' '.$turno->hora_apertura);
-            $cierre = Carbon::parse($dia->toDateString().' '.$turno->hora_cierre);
+            $hora = Carbon::parse($turno->inicio_real);
+            $cierre = Carbon::parse($turno->fin_real);
 
             for (; $hora->lt($cierre); $hora->addMinutes(15)) {
                 if ($hora->gt($ahora)) {

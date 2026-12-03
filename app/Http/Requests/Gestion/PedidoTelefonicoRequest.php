@@ -15,7 +15,7 @@ use Illuminate\Validation\Validator;
 
 /**
  * Nombre y teléfono del cliente, correo opcional, las unidades
- * de cada producto (de 0 a 20; al menos uno) y la hora de recogida. No hay
+ * de cada producto y la hora de recogida. No hay
  * máximo de pizzas: los pedidos grandes son justo los que se piden por
  * teléfono (RF-03). Los productos tienen que seguir en la carta y sin agotar.
  */
@@ -43,7 +43,7 @@ class PedidoTelefonicoRequest extends FormRequest
             'telefono' => Telefono::normalizar((string) $this->input('telefono')),
             'email' => trim((string) $this->input('email')),
             'observaciones' => trim((string) $this->input('observaciones')),
-            'unidades' => array_filter((array) $this->input('unidades', []), fn ($n) => (int) $n > 0),
+            'unidades' => array_filter((array) $this->input('unidades', []), fn ($cantidad) => ! in_array($cantidad, [0, '0', '', null], true)),
         ]);
     }
 
@@ -57,10 +57,11 @@ class PedidoTelefonicoRequest extends FormRequest
         return [
             'nombre' => ['required', ...ReglasDeDatos::nombre(80)],
             'telefono' => ['required', ...ReglasDeDatos::telefono()],
-            'email' => ['nullable', ...ReglasDeDatos::correo()],
+            'email' => ['required_if:invitar,1', 'nullable', ...ReglasDeDatos::correo()],
+            'invitar' => ['sometimes', 'boolean'],
             'observaciones' => ['nullable', 'string', 'max:255'],
             'unidades' => ['required', 'array'],
-            'unidades.*' => ['integer', 'between:1,20'],
+            'unidades.*' => ['integer', 'between:1,4294967295'],
             'hora' => ['required', 'date_format:H:i'],
         ];
     }
@@ -77,8 +78,8 @@ class PedidoTelefonicoRequest extends FormRequest
                 return;
             }
 
-            $pedidos = array_map('intval', array_keys((array) $this->input('unidades')));
-            if ($this->productos()->count() !== count($pedidos)) {
+            $productosSolicitados = array_map('intval', array_keys((array) $this->input('unidades')));
+            if ($this->productos()->count() !== count($productosSolicitados)) {
                 $validador->errors()->add('unidades', 'Algún producto ya no se puede pedir: está agotado o fuera de la carta.');
             }
         }];
@@ -93,7 +94,7 @@ class PedidoTelefonicoRequest extends FormRequest
     {
         return [
             'unidades.required' => 'Apunta al menos un producto.',
-            'unidades.*.between' => 'Cada producto va de 1 a 20 unidades.',
+            'unidades.*.between' => 'Indica una cantidad positiva que se pueda registrar.',
             'telefono.regex' => 'Apunta un teléfono de 9 cifras, o con el prefijo de su país (+…) si no es español.',
             'hora.required' => 'Elige la hora de recogida.',
         ];

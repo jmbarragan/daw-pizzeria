@@ -16,7 +16,8 @@
         </dl>
     </x-gestion.ayuda>
 
-    <form method="POST" action="{{ route('gestion.ajustes.guardar') }}" novalidate class="mb-5" style="max-width: 44rem">
+    <form method="POST" action="{{ route('gestion.ajustes.guardar') }}" novalidate class="mb-5" style="max-width: 44rem"
+          data-ajustes-smtp data-confirmar="¿Confirmas el cambio del servidor de correo saliente?">
         @csrf
         @method('PUT')
 
@@ -50,12 +51,14 @@
                 <div class="col-sm-8">
                     <label for="smtp_servidor" class="form-label">Servidor</label>
                     <input type="text" id="smtp_servidor" name="smtp_servidor" maxlength="255" required autocomplete="off"
+                           data-guardado="{{ $valores['smtp_servidor'] ?? '' }}"
                            value="{{ $campo('smtp_servidor') }}" @class(['form-control', 'is-invalid' => $errors->has('smtp_servidor')])>
                     @error('smtp_servidor') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
                 <div class="col-sm-4">
                     <label for="smtp_puerto" class="form-label">Puerto</label>
                     <input type="number" id="smtp_puerto" name="smtp_puerto" min="1" max="65535" required aria-describedby="ayuda-puerto"
+                           data-guardado="{{ $valores['smtp_puerto'] ?? '' }}"
                            value="{{ $campo('smtp_puerto') }}" @class(['form-control', 'is-invalid' => $errors->has('smtp_puerto')])>
                     <div id="ayuda-puerto" class="form-text">587 con STARTTLS o 465 con TLS.</div>
                     @error('smtp_puerto') <div class="invalid-feedback">{{ $message }}</div> @enderror
@@ -63,6 +66,7 @@
                 <div class="col-sm-6">
                     <label for="smtp_usuario" class="form-label">Usuario</label>
                     <input type="text" id="smtp_usuario" name="smtp_usuario" maxlength="254" required autocomplete="off"
+                           data-guardado="{{ $valores['smtp_usuario'] ?? '' }}"
                            value="{{ $campo('smtp_usuario') }}" @class(['form-control', 'is-invalid' => $errors->has('smtp_usuario')])>
                     @error('smtp_usuario') <div class="invalid-feedback">{{ $message }}</div> @enderror
                 </div>
@@ -78,6 +82,17 @@
             </div>
         </fieldset>
 
+        <div class="form-check mb-3">
+            <input id="reiniciar-smtp" type="checkbox" class="form-check-input" name="reiniciar_smtp" value="1" @checked(old('reiniciar_smtp'))>
+            <label for="reiniciar-smtp" class="form-check-label">Restablecer el correo de la instalación (Mailpit en la copia de pruebas)</label>
+        </div>
+        <div class="mb-3" data-clave-confirmacion>
+            <label for="smtp-clave-gestion" class="form-label">Tu contraseña de gestión</label>
+            <input id="smtp-clave-gestion" name="contrasena_actual" autocomplete="current-password" type="password"
+                   @class(['form-control', 'is-invalid' => $errors->has('contrasena_actual')])>
+            <p class="form-text">Se pide al cambiar el servidor SMTP o restablecer el correo.</p>
+        </div>
+        @error('contrasena_actual') <p class="text-danger" role="alert">{{ $message }}</p> @enderror
         <button type="submit" class="btn btn-primary">Guardar los ajustes</button>
         @if ($cambiado?->actualizado_en)
             <span class="ms-2 small text-body-secondary">Último cambio: {{ $cambiado->actualizado_en->format('d/m/Y H:i') }}</span>
@@ -89,11 +104,11 @@
         <p>No ha habido ningún bloqueo.</p>
     @else
         <div class="table-responsive">
-            <table class="table align-middle" style="max-width: 44rem">
+            <table class="table align-middle tabla-compacta tabla-bloqueos" style="max-width: 44rem">
                 <thead>
                     <tr>
                         <th scope="col">IP</th>
-                        <th scope="col">Desde</th>
+                        <th scope="col" class="d-none d-lg-table-cell">Desde</th>
                         <th scope="col">Hasta</th>
                         <th scope="col"><span class="visually-hidden">Estado o acción</span></th>
                     </tr>
@@ -101,10 +116,18 @@
                 <tbody>
                     @foreach ($bloqueos as $bloqueo)
                         <tr>
-                            <td class="font-monospace">{{ $bloqueo->ip }}</td>
-                            <td>{{ $bloqueo->inicio->format('d/m H:i') }}</td>
+                            <td class="celda-principal">
+                                <span class="font-monospace">{{ $bloqueo->ip }}</span>
+                                <span class="d-block d-lg-none small text-body-secondary">Desde {{ $bloqueo->inicio->format('d/m H:i') }}</span>
+                            </td>
+                            <td class="d-none d-lg-table-cell">{{ $bloqueo->inicio->format('d/m H:i') }}</td>
                             <td>{{ $bloqueo->fin ? $bloqueo->fin->format('d/m H:i') : 'Permanente' }}</td>
                             <td class="text-end">
+                                @php($vigente = !$bloqueo->desbloqueado_en && (!$bloqueo->fin || $bloqueo->fin->isFuture()))
+                                <span class="d-inline-flex align-items-center gap-2 small">
+                                    <span class="marca-estado bg-{{ $vigente ? 'success' : 'danger' }}" aria-hidden="true"></span>
+                                    {{ $vigente ? 'Activo' : 'Desactivado' }}
+                                </span>
                                 @if ($bloqueo->desbloqueado_en)
                                     <span class="small text-body-secondary">Desbloqueada el {{ $bloqueo->desbloqueado_en->format('d/m H:i') }}
                                         por {{ $bloqueo->desbloqueadoPor?->nombre ?? '—' }}</span>

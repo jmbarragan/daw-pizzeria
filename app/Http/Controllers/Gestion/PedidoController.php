@@ -7,18 +7,21 @@
 namespace App\Http\Controllers\Gestion;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\InvitacionTelefonicaController;
 use App\Http\Requests\Gestion\PedidoTelefonicoRequest;
 use App\Models\Categoria;
+use App\Models\Cliente;
 use App\Models\Pedido;
 use App\Servicios\Calendario;
+use App\Servicios\CambioDeRecogida;
 use App\Servicios\CambiosDeEstado;
 use App\Servicios\RegistroDePedidos;
 use App\Validacion\Telefono;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -46,7 +49,11 @@ class PedidoController extends Controller
             'estado' => (string) $peticion->query('estado', ''),
         ];
         $buscando = array_filter($filtros) !== [];
-        $vista = $buscando ? 'buscar' : ($peticion->query('vista') === 'hoy' ? 'hoy' : 'pendientes');
+        $vista = $buscando ? 'buscar' : match ($peticion->query('vista')) {
+            'hoy' => 'hoy',
+            'futuros' => 'futuros',
+            default => 'pendientes',
+        };
 
         $consulta = Pedido::query()
             ->join('v_pedidos_totales as totales', 'totales.pedido_id', '=', 'pedidos.id')
@@ -57,6 +64,10 @@ class PedidoController extends Controller
             'pendientes' => $consulta->where('pedidos.estado', 'pendiente')->orderBy('pedidos.creado_en'),
             'hoy' => $consulta->whereDate('pedidos.fecha_prevista', today())
                 ->orderByRaw('pedidos.hora_recogida IS NULL, pedidos.hora_recogida')->orderBy('pedidos.creado_en'),
+            'futuros' => $consulta->where(fn (Builder $pedidos) => $pedidos
+                ->where('pedidos.hora_recogida', '>=', today()->addDay())
+                ->orWhere(fn (Builder $sinHora) => $sinHora->whereNull('pedidos.hora_recogida')->where('pedidos.fecha_prevista', '>', today()->toDateString())))
+                ->orderByRaw('COALESCE(pedidos.hora_recogida, pedidos.fecha_prevista)')->orderBy('pedidos.id'),
             'buscar' => $this->filtrar($consulta, $filtros)->orderByDesc('pedidos.creado_en'),
         };
 
@@ -80,10 +91,28 @@ class PedidoController extends Controller
         $pedido->load(['cliente', 'usuario', 'lineas.producto.alergenos']);
 
         return view('gestion.pedido', [
+            'alternativas' => app(CambioDeRecogida::class)->opciones($pedido, false),
+            'solicitud' => DB::table('solicitudes_adelanto')->where('pedido_id', $pedido->id)->first(),
             'pedido' => $pedido,
             'franjas' => $pedido->estado === 'pendiente' ? array_keys($calendario->franjas($pedido->fecha_prevista)) : [],
-            'alergenos' => $pedido->lineas->flatMap(fn ($linea) => $linea->producto->alergenos->pluck('nombre'))->unique()->sort()->values(),
+            'alergenos' => $pedido->lineas->flatMap(fn ($linea) => $linea->producto->alergenos)->unique('id')->sortBy('nombre')->values(),
         ]);
+    }
+
+    /**
+     * Confirma desde gestión la nueva hora de recogida.
+     *
+     * @param  Request  $peticion  datos introducidos por el personal de gestión
+     * @param  Pedido  $pedido  encargo cuya recogida se modifica
+     * @param  CambioDeRecogida  $cambio  valida la franja y comunica el nuevo horario
+     * @return RedirectResponse
+     */
+    public function reprogramar(Request $peticion, Pedido $pedido, CambioDeRecogida $cambio): RedirectResponse
+    {
+        $datos = $peticion->validate(['franja' => ['required', 'regex:/^\d+\|\d{2}:\d{2}$/']]);
+        $cambio->cambiar($pedido, $datos['franja'], $peticion->boolean('contactado'), $peticion->user('personal')->id);
+
+        return back()->with('estado', 'Hora de recogida actualizada.');
     }
 
     /**
@@ -176,16 +205,31 @@ class PedidoController extends Controller
      */
     public function telefonico(Calendario $calendario): View
     {
-        $dia = $this->diaConFranjas($calendario);
+        $dia = $calendario->fechaPrevista();
 
         return view('gestion.pedido-telefonico', [
             'categorias' => Categoria::where('activa', true)->orderBy('orden')->orderBy('nombre')
-                ->with(['productos' => fn ($productos) => $productos->enCarta()->where('disponible', true)->orderBy('nombre')])
+                ->with(['productos' => fn ($productos) => $productos->enCarta()->where('disponible', true)->orderBy('nombre')->with('alergenos')])
                 ->get()
                 ->filter(fn (Categoria $categoria) => $categoria->productos->isNotEmpty()),
             'dia' => $dia,
-            'franjas' => $dia ? array_keys($calendario->franjas($dia)) : [],
+            'franjas' => $dia ? $calendario->franjas($dia) : [],
         ]);
+    }
+
+    /**
+     * Busca teléfonos completos y deja al empleado confirmar el nombre durante la llamada.
+     *
+     * @param  Request  $peticion  datos introducidos por el personal de gestión
+     * @return RedirectResponse
+     */
+    public function buscarTelefono(Request $peticion): RedirectResponse
+    {
+        $telefono = Telefono::normalizar((string) $peticion->validate(['busqueda' => 'required|string|max:30'])['busqueda']);
+        $clientes = Cliente::where('telefono', $telefono)->whereNull('anonimizado_en')
+            ->select('nombre', 'telefono', 'email')->distinct()->orderBy('nombre')->get()->toArray();
+
+        return redirect()->route('gestion.pedidos.telefonico')->withInput(['telefono' => $telefono])->with('coincidencias', $clientes);
     }
 
     /**
@@ -198,7 +242,7 @@ class PedidoController extends Controller
      */
     public function guardarTelefonico(PedidoTelefonicoRequest $peticion, Calendario $calendario, RegistroDePedidos $registro): RedirectResponse
     {
-        $dia = $this->diaConFranjas($calendario);
+        $dia = $calendario->fechaPrevista();
         $franjas = $dia ? $calendario->franjas($dia) : [];
         $hora = (string) $peticion->input('hora');
 
@@ -210,29 +254,12 @@ class PedidoController extends Controller
             $peticion->cliente(), $peticion->lineas(), $peticion->observaciones(), $dia,
             $peticion->user('personal'), $hora, $franjas[$hora]
         );
-
-        return redirect()->route('gestion.pedidos.detalle', $pedido)
-            ->with('estado', "Pedido telefónico {$pedido->codigo} apuntado para recoger el {$dia->format('d/m')} a las {$hora}.");
-    }
-
-    /**
-     * Primer día, a partir de la fecha prevista de ahora, al que le quedan
-     * franjas de recogida; se miran como mucho dos semanas.
-     *
-     * @param  Calendario  $calendario  fecha prevista y franjas
-     * @return CarbonInterface|null null si no hay ninguna franja en ese plazo
-     */
-    private function diaConFranjas(Calendario $calendario): ?CarbonInterface
-    {
-        $dia = $calendario->fechaPrevista();
-
-        for ($n = 0; $dia && $n < 14; $n++, $dia = $dia->copy()->addDay()) {
-            if ($calendario->franjas($dia) !== []) {
-                return $dia;
-            }
+        if ($peticion->boolean('invitar')) {
+            InvitacionTelefonicaController::invitar($pedido);
         }
 
-        return null;
+        return redirect()->route('gestion.pedidos.detalle', $pedido)
+            ->with('estado', "Pedido telefónico {$pedido->codigo} apuntado para recoger el {$pedido->hora_recogida->format('d/m')} a las {$hora}.");
     }
 
     /**

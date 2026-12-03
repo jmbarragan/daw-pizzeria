@@ -11,6 +11,7 @@ use App\Models\Horario;
 use App\Models\Pedido;
 use App\Models\Usuario;
 use App\Notifications\PedidoRechazado;
+use App\Notifications\ResumenDeRecogidas;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -78,6 +79,32 @@ class RechazoAutomaticoTest extends TestCase
     }
 
     /**
+     * El resumen de apertura recoge los cierres pendientes una sola vez.
+     *
+     * @return void
+     */
+    public function test_resumen_una_hora_antes_de_abrir(): void
+    {
+        Notification::fake();
+        $administrador = Usuario::create(['nombre' => 'Encargada del local', 'email' => 'encargada@example.test',
+            'contrasena' => $this->contrasenaDePrueba(), 'rol' => Usuario::ROL_ADMINISTRADOR, 'activo' => true]);
+        $pedido = $this->pendiente('ABABAB26', '2026-11-23');
+        DB::table('pedidos')->where('id', $pedido->id)->update([
+            'estado' => 'no_recogido', 'usuario_id' => $administrador->id, 'horario_id' => Horario::value('id'),
+            'decidido_en' => '2026-11-23 20:00:00', 'hora_recogida' => '2026-11-23 21:00:00',
+            'cerrado_en' => '2026-11-23 23:00:00', 'cierre_automatico' => true,
+        ]);
+        $this->travelTo(Carbon::parse('2026-11-24 18:59'));
+        $this->artisan('pedidos:resumir-recogidas')->assertSuccessful();
+        Notification::assertNothingSent();
+        $this->travelTo(Carbon::parse('2026-11-24 19:00'));
+        $this->artisan('pedidos:resumir-recogidas')->assertSuccessful();
+        $this->artisan('pedidos:resumir-recogidas')->assertSuccessful();
+        Notification::assertSentToTimes($administrador, ResumenDeRecogidas::class, 1);
+        $this->assertSame('2026-11-24', $pedido->refresh()->dia_resumen);
+    }
+
+    /**
      * Un pendiente de ayer se rechaza con el motivo, en nombre de la cuenta del rechazo automático.
      *
      * @return void
@@ -129,7 +156,7 @@ class RechazoAutomaticoTest extends TestCase
     }
 
     /**
-     * No toca los futuros, los aceptados ni los de un día sin turnos que aún no ha terminado.
+     * Los pendientes aún válidos siguen abiertos y un aceptado de anteayer se cierra sin cobro.
      *
      * @return void
      */
@@ -148,9 +175,11 @@ class RechazoAutomaticoTest extends TestCase
 
         $this->lanzarA('2026-11-25 22:00');
 
-        $this->assertSame(['pendiente', 'pendiente', 'aceptado'], [
+        $this->assertSame(['pendiente', 'pendiente', 'no_recogido'], [
             $futuro->refresh()->estado, $sinTurnos->refresh()->estado, $aceptado->refresh()->estado,
         ]);
+        $this->assertNull($aceptado->pagado_en);
+        $this->assertTrue((bool) $aceptado->cierre_automatico);
 
         // el de un día sin turnos se rechaza al empezar el siguiente
         $this->lanzarA('2026-11-26 00:15');

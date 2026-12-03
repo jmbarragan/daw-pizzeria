@@ -21,13 +21,6 @@ use Illuminate\View\View;
 class AlergenoController extends Controller
 {
     /**
-     * Código de MySQL cuando una clave externa impide borrar una fila.
-     *
-     * @var int
-     */
-    private const FILA_CON_HIJOS = 1451;
-
-    /**
      * Productos que se nombran en el aviso de borrado; si hay más, se cuentan.
      *
      * @var int
@@ -42,12 +35,12 @@ class AlergenoController extends Controller
     public function listado(): View
     {
         return view('gestion.carta.alergenos', [
-            'alergenos' => Alergeno::withCount('productos')->orderBy('nombre')->paginate(15),
+            'alergenos' => Alergeno::with(['productos' => fn ($productos) => $productos->orderBy('nombre')])->orderBy('nombre')->paginate(15),
         ]);
     }
 
     /**
-     * Formulario de alta.
+     * Permite añadir un alérgeno al catálogo del local.
      *
      * @return View
      */
@@ -71,7 +64,7 @@ class AlergenoController extends Controller
     }
 
     /**
-     * Formulario de modificación.
+     * Muestra el nombre y la descripción actuales del alérgeno.
      *
      * @param  Alergeno  $alergeno  alérgeno de la dirección
      * @return View

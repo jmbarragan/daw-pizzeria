@@ -26,13 +26,6 @@ use Illuminate\View\View;
 class ClienteController extends Controller
 {
     /**
-     * Código de MySQL cuando una clave externa impide borrar una fila.
-     *
-     * @var int
-     */
-    private const FILA_CON_HIJOS = 1451;
-
-    /**
      * Estados de un pedido que aún no se ha cerrado.
      *
      * @var list<string>

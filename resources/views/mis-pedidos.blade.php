@@ -8,7 +8,7 @@
         <p>Todavía no hay pedidos. <a href="{{ route('carta') }}">Ver la carta</a></p>
     @else
         <div class="table-responsive">
-            <table class="table align-middle">
+            <table class="table align-middle tabla-compacta tabla-mis-pedidos">
                 <caption class="visually-hidden">Tus pedidos, de los más nuevos a los más antiguos</caption>
                 <thead>
                     <tr>
@@ -26,7 +26,7 @@
                             <td>{{ $pedido->creado_en->format('d/m/Y') }}</td>
                             <td class="text-end">{{ number_format((float) $pedido->importe, 2, ',', '.') }} €</td>
                             <td>{{ \App\Models\Pedido::ETIQUETAS[$pedido->estado] }}</td>
-                            <td class="text-end text-nowrap">
+                            <td class="text-end acciones-listado">
                                 <a href="{{ route('seguimiento', $pedido->token_seguimiento) }}" class="btn btn-sm btn-outline-secondary">
                                     Ver<span class="visually-hidden"> el pedido {{ $pedido->codigo }}</span>
                                 </a>

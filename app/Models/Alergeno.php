@@ -15,6 +15,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  */
 class Alergeno extends Model
 {
+    /** @var array<string, string> Colores de los símbolos del catálogo autoalojado. */
+    public const DISTINTIVOS = [
+        'gluten' => '#805312', 'crustaceos' => '#aa3930', 'huevos' => '#926409',
+        'pescado' => '#265d82', 'cacahuetes' => '#784620', 'soja' => '#516936',
+        'lacteos' => '#426589', 'frutos-de-cascara' => '#693d32', 'apio' => '#396042',
+        'mostaza' => '#846000', 'sesamo' => '#744f34', 'sulfitos' => '#635080',
+        'altramuces' => '#745d1f', 'moluscos' => '#735270', 'otro' => '#555555',
+    ];
+
+    /** @var array<string, string> Símbolos de Bootstrap Icons que amplían el selector. */
+    public const ICONOS_ADICIONALES = [
+        'advertencia' => 'exclamation-triangle',
+        'hoja' => 'leaf',
+        'gota' => 'droplet',
+        'flor' => 'flower1',
+        'estrella' => 'star',
+        'rombo' => 'diamond',
+    ];
+
     /**
      * Catálogo legal de alérgenos.
      *
@@ -34,7 +53,7 @@ class Alergeno extends Model
      *
      * @var list<string>
      */
-    protected $fillable = ['nombre', 'descripcion'];
+    protected $fillable = ['nombre', 'descripcion', 'icono', 'color'];
 
     /**
      * Productos que declaran este alérgeno, a través de productos_alergenos.

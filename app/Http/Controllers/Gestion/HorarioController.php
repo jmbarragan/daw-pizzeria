@@ -9,10 +9,13 @@ namespace App\Http\Controllers\Gestion;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Gestion\TurnoRequest;
 use App\Models\Horario;
+use App\Models\Pedido;
+use App\Servicios\HorarioHabitual;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -31,13 +34,6 @@ class HorarioController extends Controller
     private const DIAS_POR_PAGINA = 14;
 
     /**
-     * Código de MySQL cuando una clave externa impide borrar una fila.
-     *
-     * @var int
-     */
-    private const FILA_CON_HIJOS = 1451;
-
-    /**
      * Código de MySQL de los errores que lanza un disparador con SIGNAL.
      *
      * @var int
@@ -54,8 +50,11 @@ class HorarioController extends Controller
     {
         $desde = $this->fecha($peticion->query('desde')) ?? today();
         $hasta = $desde->copy()->addDays(self::DIAS_POR_PAGINA - 1);
+        if ($peticion->user('personal')->esAdministrador() && $hasta->gte(today())) {
+            app(HorarioHabitual::class)->aplicar($desde->lt(today()) ? today() : $desde, $hasta);
+        }
 
-        $turnos = Horario::withCount('pedidos')
+        $turnos = Horario::with(['pedidos' => fn ($pedidos) => $pedidos->orderBy('hora_recogida')->with('lineas')])
             ->whereBetween('dia', [$desde->toDateString(), $hasta->toDateString()])
             ->orderBy('dia')->orderBy('hora_apertura')
             ->get()
@@ -80,6 +79,32 @@ class HorarioController extends Controller
     }
 
     /**
+     * Toma el horario ya preparado en la fecha de inicio, incluidos turnos partidos y cierres.
+     *
+     * @param  Request  $peticion  fecha de inicio y frecuencia elegidas
+     * @param  HorarioHabitual  $habitual  aplica la temporada respetando las excepciones
+     * @return RedirectResponse
+     *
+     * @throws ValidationException si hay recogidas pendientes de resolver
+     * @throws QueryException si falla la escritura de los turnos
+     */
+    public function repetir(Request $peticion, HorarioHabitual $habitual): RedirectResponse
+    {
+        $datos = $peticion->validate(['desde' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'], 'alcance' => 'required|in:semanal,diario']);
+        try {
+            $habitual->definir(Carbon::parse($datos['desde']), $datos['alcance'] === 'semanal', $peticion->input('confirmacion_horario'));
+        } catch (QueryException $error) {
+            if (($error->errorInfo[1] ?? null) !== self::AVISO_DE_DISPARADOR) {
+                throw $error;
+            }
+
+            return back()->withErrors(['desde' => 'El horario habitual se solapa con un turno de madrugada. Revisa las dos fechas.']);
+        }
+
+        return $this->alCalendario($datos['desde'], 'Horario habitual guardado desde la fecha elegida.');
+    }
+
+    /**
      * Guarda un turno nuevo con el siguiente número libre de su fecha.
      *
      * @param  TurnoRequest  $peticion  datos validados
@@ -88,11 +113,16 @@ class HorarioController extends Controller
     public function guardar(TurnoRequest $peticion): RedirectResponse
     {
         $dia = $peticion->dia();
+        $pagina = $this->fecha($peticion->input('desde_calendario'))?->toDateString() ?? $dia;
         $numero = (int) Horario::whereDate('dia', $dia)->max('turno') + 1;
 
-        $this->guardarTurno(new Horario(['dia' => $dia, 'turno' => $numero]), $peticion);
+        $numero = $this->guardarTurno(new Horario(['dia' => $dia, 'turno' => $numero]), $peticion);
 
-        return $this->alCalendario($dia, "Turno {$numero} del ".Carbon::parse($dia)->format('d/m/Y').' añadido.');
+        if ($peticion->repetir()) {
+            return $this->alCalendario($pagina, 'Turno añadido y horario habitual guardado desde esa fecha.');
+        }
+
+        return $this->alCalendario($pagina, "Turno {$numero} del ".Carbon::parse($dia)->format('d/m/Y').' añadido.');
     }
 
     /**
@@ -115,43 +145,42 @@ class HorarioController extends Controller
      */
     public function actualizar(TurnoRequest $peticion, Horario $turno): RedirectResponse
     {
-        $this->guardarTurno($turno, $peticion);
+        $numero = $this->guardarTurno($turno, $peticion);
+        $pagina = $this->fecha($peticion->input('desde_calendario'))?->toDateString() ?? $peticion->dia();
 
-        return $this->alCalendario($turno->dia->toDateString(),
-            "Turno {$turno->turno} del {$turno->dia->format('d/m/Y')} guardado.");
+        if ($peticion->repetir()) {
+            return $this->alCalendario($pagina, 'Turno actualizado y horario habitual guardado desde esa fecha.');
+        }
+
+        return $this->alCalendario($pagina,
+            "Turno {$numero} del {$turno->dia->format('d/m/Y')} guardado.");
     }
 
     /**
-     * Borra un turno sin pedidos. Si tiene alguno, vuelve al calendario con el motivo.
+     * Elimina la franja del alcance elegido y conserva la página del calendario.
      *
-     * @param  Horario  $turno  turno de la dirección
-     * @return RedirectResponse
-     *
-     * @throws QueryException si MySQL falla por otra causa
+     * @param  Request  $peticion  alcance y fecha de la página en que se abrió el diálogo
+     * @param  Horario  $turno  franja que se quiere retirar
+     * @param  HorarioHabitual  $habitual  comprueba las recogidas antes de borrar
+     * @return RedirectResponse calendario con el resultado o los pedidos afectados
      */
-    public function borrar(Horario $turno): RedirectResponse
+    public function borrar(Request $peticion, Horario $turno, HorarioHabitual $habitual): RedirectResponse
     {
-        $dia = $turno->dia->toDateString();
-        $nombre = "turno {$turno->turno} del {$turno->dia->format('d/m/Y')}";
-
-        if (! $turno->pedidos()->exists()) {
-            try {
-                $turno->delete();
-
-                return $this->alCalendario($dia, ucfirst($nombre).' borrado.');
-            } catch (QueryException $error) {
-                if (($error->errorInfo[1] ?? null) !== self::FILA_CON_HIJOS) {
-                    throw $error;
-                }
+        $datos = $peticion->validate(['alcance' => ['sometimes', 'required', 'in:fecha,semanal,diario']]);
+        $desde = $this->fecha($peticion->input('desde_calendario')) ?? $turno->dia;
+        try {
+            $habitual->retirar($turno, $datos['alcance'] ?? 'fecha');
+        } catch (ValidationException $error) {
+            $codigos = $error->errors()['pedidos_horario'] ?? null;
+            if ($codigos === null) {
+                throw $error;
             }
+
+            return redirect()->route('gestion.horario', ['desde' => $desde->toDateString()])
+                ->with('pedidos_horario', $codigos);
         }
 
-        $pedidos = $turno->pedidos()->count();
-        $texto = $pedidos === 1 ? 'un pedido' : "{$pedidos} pedidos";
-
-        return redirect()->route('gestion.horario', ['desde' => $dia])->with('error',
-            "No se puede borrar el {$nombre} porque tiene {$texto} con la recogida en él. "
-            .'Puedes cambiar sus horas mientras sigan incluyendo las recogidas pendientes.');
+        return $this->alCalendario($desde->toDateString(), 'Horario actualizado.');
     }
 
     /**
@@ -160,25 +189,79 @@ class HorarioController extends Controller
      *
      * @param  Horario  $turno  turno nuevo o existente
      * @param  TurnoRequest  $peticion  datos validados
-     * @return void
+     * @return int posición cronológica del turno guardado
      *
      * @throws ValidationException si el disparador encuentra un solape
      * @throws QueryException si MySQL falla por otra causa
      */
-    private function guardarTurno(Horario $turno, TurnoRequest $peticion): void
+    private function guardarTurno(Horario $turno, TurnoRequest $peticion): int
     {
-        $turno->hora_apertura = $peticion->input('hora_apertura');
-        $turno->hora_cierre = $peticion->input('hora_cierre');
-
         try {
-            $turno->save();
+            return DB::transaction(function () use ($turno, $peticion) {
+                $turno = clone $turno;
+                Horario::whereDate('dia', $peticion->dia())->lockForUpdate()->get(['id']);
+                $peticion->validateResolved();
+                if (! $turno->exists) {
+                    $turno->turno = (int) Horario::whereDate('dia', $peticion->dia())->max('turno') + 1;
+                }
+                $turno->hora_apertura = $peticion->input('hora_apertura');
+                $turno->hora_cierre = $peticion->input('hora_cierre');
+                if ($peticion->filled('confirmacion_origen')) {
+                    $turno = $this->ampliar($turno, $peticion);
+                }
+                $turno->save();
+                $dia = $turno->dia;
+                HorarioHabitual::excepcion($dia->toDateString());
+                Horario::renumerar($dia->toDateString());
+                if ($peticion->repetir()) {
+                    app(HorarioHabitual::class)->definir(Carbon::parse($dia->toDateString()), $peticion->input('alcance') === 'semanal', $peticion->input('confirmacion_horario'));
+                }
+
+                return $turno->refresh()->turno;
+            }, 3);
         } catch (QueryException $error) {
             if (($error->errorInfo[1] ?? null) !== self::AVISO_DE_DISPARADOR) {
                 throw $error;
             }
 
-            throw ValidationException::withMessages(['hora_apertura' => 'Se solapa con otro turno de ese día.']);
+            throw ValidationException::withMessages(['hora_apertura' => 'El horario se solapa con otro turno. Revisa también los turnos de madrugada.']);
         }
+    }
+
+    /**
+     * Aplica la unión confirmada en la fecha de origen.
+     *
+     * @param  Horario  $propuesto  intervalo solicitado en el formulario
+     * @param  TurnoRequest  $peticion  horario que se amplía con los turnos existentes
+     * @return Horario turno que conservará el intervalo combinado
+     *
+     * @throws ValidationException si el cruce debe resolverse antes de guardar
+     */
+    private function ampliar(Horario $propuesto, TurnoRequest $peticion): Horario
+    {
+        $solapes = $peticion->solapes();
+        if ($solapes->isEmpty()) {
+            return $propuesto;
+        }
+        $fecha = $peticion->dia();
+        $inicio = min($fecha.' '.$propuesto->hora_apertura.':00', $solapes->min('inicio_real'));
+        $fin = max($propuesto->fechaDeRecogida(substr($propuesto->hora_cierre, 0, 5)), $solapes->max('fin_real'));
+        if (Carbon::parse($inicio)->addDay()->lte(Carbon::parse($fin))) {
+            throw ValidationException::withMessages(['hora_cierre' => 'Un turno debe durar menos de 24 horas.']);
+        }
+        $destino = $propuesto->exists ? $propuesto : $solapes->firstOrFail();
+        $otros = $solapes->reject(fn (Horario $anterior) => $anterior->is($destino));
+        $codigos = Pedido::whereIn('horario_id', $otros->modelKeys())->pluck('codigo');
+        if ($codigos->isNotEmpty()) {
+            throw ValidationException::withMessages(['pedidos_horario' => $codigos->all()]);
+        }
+        foreach ($otros as $anterior) {
+            $anterior->delete();
+        }
+        $destino->hora_apertura = substr($inicio, 11, 5);
+        $destino->hora_cierre = substr($fin, 11, 5);
+
+        return $destino;
     }
 
     /**

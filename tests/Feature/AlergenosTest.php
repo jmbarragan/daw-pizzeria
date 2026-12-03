@@ -43,7 +43,7 @@ class AlergenosTest extends TestCase
             'nombre' => 'Elena Navarro',
             'email' => 'elena.navarro@focaccia.example',
             'contrasena' => $this->contrasenaDePrueba(),
-            'rol' => Usuario::ROL_EMPLEADO,
+            'rol' => Usuario::ROL_ADMINISTRADOR,
             'activo' => true,
         ]), 'personal');
     }

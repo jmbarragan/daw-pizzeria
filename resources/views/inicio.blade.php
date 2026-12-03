@@ -38,7 +38,7 @@
                 </dt>
                 <dd class="col-7 mb-2">
                     @forelse ($turnos as $turno)
-                        {{ substr($turno->hora_apertura, 0, 5) }}–{{ substr($turno->hora_cierre, 0, 5) }}@if (! $loop->last) y @endif
+                        {{ substr($turno->hora_apertura, 0, 5) }}–{{ substr($turno->hora_cierre, 0, 5) }} @if (! $loop->last) y @endif
                     @empty
                         Cerrado
                     @endforelse

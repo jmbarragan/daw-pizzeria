@@ -6,6 +6,9 @@
         <p class="mb-0">«Borrar» borra del todo a un cliente sin pedidos. Si tiene pedidos, solo se quitan su teléfono,
             su correo y su cuenta, y se conserva el nombre. Con un pedido sin cerrar no se puede borrar, porque hace falta
             su correo para avisarle.</p>
+        @unless (auth('personal')->user()->esAdministrador())
+            <x-gestion.solicitar-administrador />
+        @endunless
     </x-gestion.ayuda>
 
     <form method="GET" action="{{ route('gestion.clientes') }}" class="d-flex flex-wrap gap-2 mb-3" role="search">
@@ -23,13 +26,13 @@
         <p>{{ $buscar === '' ? 'Todavía no hay clientes.' : 'Ningún cliente coincide con la búsqueda.' }}</p>
     @else
         <div class="table-responsive">
-            <table class="table align-middle">
+            <table class="table align-middle tabla-compacta tabla-clientes">
                 <caption class="visually-hidden">Clientes, de los más nuevos a los más antiguos</caption>
                 <thead>
                     <tr>
                         <th scope="col">Nombre</th>
-                        <th scope="col">Teléfono</th>
-                        <th scope="col">Correo</th>
+                        <th scope="col" class="d-none d-lg-table-cell">Teléfono</th>
+                        <th scope="col" class="d-none d-lg-table-cell">Correo</th>
                         <th scope="col">Tipo</th>
                         <th scope="col">Pedidos</th>
                         <th scope="col"><span class="visually-hidden">Acciones</span></th>
@@ -38,26 +41,32 @@
                 <tbody>
                     @foreach ($clientes as $cliente)
                         <tr>
-                            <td>{{ $cliente->nombre }}</td>
-                            <td>{{ $cliente->telefono ?? '—' }}</td>
-                            <td class="text-break">{{ $cliente->email ?? '—' }}</td>
-                            <td>{{ $cliente->anonimizado_en ? 'Anonimizado' : ($cliente->esInvitado() ? 'Invitado' : 'Con cuenta') }}</td>
-                            <td>{{ $cliente->pedidos_count }}</td>
-                            <td class="text-end text-nowrap">
+                            <td class="celda-principal">
+                                {{ $cliente->nombre }}
+                                <span class="d-block d-lg-none small text-body-secondary">{{ $cliente->telefono ?? '—' }}</span>
+                                <span class="d-block d-lg-none small text-body-secondary">{{ $cliente->email ?? '—' }}</span>
+                            </td>
+                            <td class="d-none d-lg-table-cell">{{ $cliente->telefono ?? '—' }}</td>
+                            <td class="d-none d-lg-table-cell text-break">{{ $cliente->email ?? '—' }}</td>
+                            <td>{{ $cliente->anonimizado_en ? 'Anonimizado' : ($cliente->esInvitado() ? 'Invitado' : 'Registrado') }}</td>
+                            <td>{{ $cliente->pedidos_count }}<span class="d-lg-none small"> {{ $cliente->pedidos_count === 1 ? 'pedido' : 'pedidos' }}</span></td>
+                            <td class="text-end acciones-listado acciones-en-columna">
                                 @unless ($cliente->anonimizado_en)
                                     <a href="{{ route('gestion.clientes.editar', $cliente) }}" class="btn btn-sm btn-outline-secondary">
-                                        Editar<span class="visually-hidden"> {{ $cliente->nombre }}</span>
+                                        <x-iconos.lapiz /> <span class="texto-accion">Editar</span><span class="visually-hidden"> {{ $cliente->nombre }}</span>
                                     </a>
-                                    <form method="POST" action="{{ route('gestion.clientes.borrar', $cliente) }}" class="d-inline"
-                                          data-confirmar="{{ $cliente->pedidos_count > 0
-                                              ? "«{$cliente->nombre}» tiene pedidos: se quitarán su teléfono, su correo y su cuenta, y se conservará el nombre. ¿Seguir?"
-                                              : "¿Borrar a «{$cliente->nombre}»?" }}">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="btn btn-sm btn-outline-danger">
-                                            Borrar<span class="visually-hidden"> {{ $cliente->nombre }}</span>
-                                        </button>
-                                    </form>
+                                    @if (auth('personal')->user()->esAdministrador())
+                                        <form method="POST" action="{{ route('gestion.clientes.borrar', $cliente) }}" class="d-inline"
+                                              data-confirmar="{{ $cliente->pedidos_count > 0
+                                                  ? "«{$cliente->nombre}» tiene pedidos: se quitarán su teléfono, su correo y su cuenta, y se conservará el nombre. ¿Seguir?"
+                                                  : "¿Borrar a «{$cliente->nombre}»?" }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                <x-iconos.papelera /> <span class="texto-accion">Borrar</span><span class="visually-hidden"> {{ $cliente->nombre }}</span>
+                                            </button>
+                                        </form>
+                                    @endif
                                 @endunless
                             </td>
                         </tr>

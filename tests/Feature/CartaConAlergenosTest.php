@@ -45,7 +45,7 @@ class CartaConAlergenosTest extends TestCase
             'nombre' => 'Sergio Molina',
             'email' => 'sergio.molina@focaccia.example',
             'contrasena' => $this->contrasenaDePrueba(),
-            'rol' => Usuario::ROL_EMPLEADO,
+            'rol' => Usuario::ROL_ADMINISTRADOR,
             'activo' => true,
         ]), 'personal');
     }

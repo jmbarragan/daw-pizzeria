@@ -35,13 +35,20 @@ class CambiosDeEstado
      */
     public function aceptar(Pedido $pedido, Usuario $quien, string $hora, Horario $turno): bool
     {
-        $aceptado = $this->cambiar($pedido, 'pendiente', [
-            'estado' => 'aceptado',
-            'usuario_id' => $quien->id,
-            'decidido_en' => now(),
-            'horario_id' => $turno->id,
-            'hora_recogida' => $pedido->fecha_prevista->toDateString().' '.$hora.':00',
-        ]);
+        $aceptado = DB::transaction(function () use ($pedido, $quien, $hora, $turno) {
+            $actual = Horario::lockForUpdate()->find($turno->id);
+            if (! $actual || (app(Calendario::class)->franjas($pedido->fecha_prevista)[$hora] ?? null)?->id !== $actual->id) {
+                return false;
+            }
+
+            return $this->cambiar($pedido, 'pendiente', [
+                'estado' => 'aceptado',
+                'usuario_id' => $quien->id,
+                'decidido_en' => now(),
+                'horario_id' => $turno->id,
+                'hora_recogida' => $turno->fechaDeRecogida($hora),
+            ]);
+        });
 
         if ($aceptado) {
             (new PedidoAceptado($pedido))->enviar();

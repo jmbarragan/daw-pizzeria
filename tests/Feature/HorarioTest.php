@@ -8,7 +8,9 @@ namespace Tests\Feature;
 
 use App\Models\Horario;
 use App\Models\Usuario;
+use App\Servicios\HorarioHabitual;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -48,10 +50,27 @@ class HorarioTest extends TestCase
             'nombre' => 'Elena Navarro',
             'email' => 'elena.navarro@focaccia.example',
             'contrasena' => $this->contrasenaDePrueba(),
-            'rol' => Usuario::ROL_EMPLEADO,
+            'rol' => Usuario::ROL_ADMINISTRADOR,
             'activo' => true,
         ]);
         $this->actingAs($this->empleada, 'personal');
+    }
+
+    /**
+     * Un cierre excepcional y una regla semanal sobreviven al cambio de temporada.
+     *
+     * @return void
+     */
+    public function test_temporada_semanal_con_excepcion(): void
+    {
+        $inicio = today()->addDays(3);
+        $this->turno($inicio->toDateString(), 1, '20:00', '01:00');
+        $excepcion = $inicio->copy()->addWeek()->toDateString();
+        HorarioHabitual::excepcion($excepcion);
+        $this->post(route('gestion.horario.habitual'), ['desde' => $inicio->toDateString(), 'alcance' => 'semanal'])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('horarios', ['dia' => $excepcion], 'gestion');
+        $this->assertDatabaseHas('horarios', ['dia' => $inicio->copy()->addWeeks(2)->toDateString(), 'hora_cierre' => '01:00:00'], 'gestion');
+        $this->assertDatabaseMissing('horarios', ['dia' => $inicio->copy()->addDay()->toDateString()], 'gestion');
     }
 
     /**
@@ -113,13 +132,19 @@ class HorarioTest extends TestCase
      */
     public function test_calendario_con_turno_partido_y_dias_cerrados(): void
     {
-        $sabado = $this->dentroDe(2);
-        $this->turno($sabado, 1, '13:00', '16:00');
-        $this->turno($sabado, 2, '20:00', '23:30');
+        $diaConDosTurnos = $this->dentroDe(2);
+        $comida = $this->turno($diaConDosTurnos, 1, '13:00', '16:00');
+        $cena = $this->turno($diaConDosTurnos, 2, '20:00', '23:30');
+        $codigo = $this->pedidoAceptado($cena, '21:00');
 
         $respuesta = $this->get("/gestion/horario?desde={$this->dentroDe(0)}")->assertOk();
 
         $respuesta->assertSeeInOrder(['13:00', '16:00', '20:00', '23:30']);
+        $respuesta->assertDontSee('data-bs-target="#pedidos-turno-'.$comida->id.'"', false);
+        $respuesta->assertSeeInOrder([
+            'data-bs-target="#pedidos-turno-'.$cena->id.'"', 'Añadir otro turno', 'Editar</span>', 'Borrar</span>',
+            'id="pedidos-turno-'.$cena->id.'"', 'Pedidos del turno', $codigo, 'Ver pedido',
+        ], false);
         $this->assertSame(13, substr_count($respuesta->getContent(), '>Cerrado<'));
     }
 
@@ -141,6 +166,83 @@ class HorarioTest extends TestCase
     }
 
     /**
+     * La frecuencia elegida en el alta y en la edición usa las horas recién guardadas.
+     *
+     * @return void
+     */
+    public function test_repetir_desde_el_formulario_de_turno(): void
+    {
+        $dia = today()->addDays(7);
+        $this->post('/gestion/horario/turnos', [
+            'dia' => $dia->toDateString(), 'hora_apertura' => '20:00', 'hora_cierre' => '01:00', 'alcance' => 'semanal',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('horarios', ['dia' => $dia->copy()->addWeek()->toDateString(), 'hora_cierre' => '01:00:00'], 'gestion');
+        $this->assertDatabaseMissing('horarios', ['dia' => $dia->copy()->addDay()->toDateString()], 'gestion');
+
+        $turno = Horario::whereDate('dia', $dia)->sole();
+        $this->put(route('gestion.horario.turnos.actualizar', $turno), [
+            'hora_apertura' => '09:00', 'hora_cierre' => '10:00', 'alcance' => 'diario',
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('horarios', ['dia' => $dia->copy()->addDay()->toDateString(), 'hora_cierre' => '10:00:00'], 'gestion');
+    }
+
+    /**
+     * La apertura de los miércoles se añade a la diaria y los turnos quedan por hora.
+     *
+     * @return void
+     */
+    public function test_el_horario_semanal_se_suma_al_general(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 10:00'));
+        foreach ([
+            ['dia' => '2026-12-04', 'hora_apertura' => '20:00', 'hora_cierre' => '01:00', 'alcance' => 'diario'],
+            ['dia' => '2026-12-02', 'hora_apertura' => '12:00', 'hora_cierre' => '15:00', 'alcance' => 'semanal'],
+            ['dia' => '2026-12-02', 'hora_apertura' => '09:00', 'hora_cierre' => '09:30', 'alcance' => 'fecha'],
+        ] as $datos) {
+            $this->post('/gestion/horario/turnos', $datos)->assertSessionHasNoErrors();
+        }
+        $this->assertSame(['09:00:00', '12:00:00'], Horario::whereDate('dia', '2026-12-02')->orderBy('turno')->pluck('hora_apertura')->all());
+        $this->assertSame(['12:00:00', '20:00:00'], Horario::whereDate('dia', '2026-12-09')->orderBy('turno')->pluck('hora_apertura')->all());
+    }
+
+    /**
+     * Un cruce futuro devuelve las fechas y solo amplía la apertura tras confirmarlo.
+     *
+     * @return void
+     */
+    public function test_confirmar_cruces_al_repetir(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 10:00'));
+        $this->post('/gestion/horario/turnos', ['dia' => '2026-12-04', 'hora_apertura' => '20:00', 'hora_cierre' => '01:00', 'alcance' => 'diario'])
+            ->assertSessionHasNoErrors();
+        $datos = ['dia' => '2026-12-02', 'hora_apertura' => '19:00', 'hora_cierre' => '22:00', 'alcance' => 'semanal'];
+        $this->post('/gestion/horario/turnos', $datos)->assertSessionHasErrors(['cruces_horario', 'firma_horario']);
+        $errores = session('errors');
+        $this->assertContains('2026-12-09', $errores->get('cruces_horario'));
+        $this->assertDatabaseMissing('horarios', ['dia' => '2026-12-02'], 'gestion');
+        $this->post('/gestion/horario/turnos', $datos + ['confirmacion_horario' => $errores->first('firma_horario')])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('horarios', ['dia' => '2026-12-09', 'hora_apertura' => '19:00:00', 'hora_cierre' => '01:00:00'], 'gestion');
+    }
+
+    /**
+     * La ampliación en la primera fecha conserva el turno que ya existía.
+     *
+     * @return void
+     */
+    public function test_confirmar_un_cruce_en_el_dia_de_origen(): void
+    {
+        $dia = $this->dentroDe(2);
+        $turno = $this->turno($dia, 1, '20:00', '23:00');
+        $datos = ['dia' => $dia, 'hora_apertura' => '19:00', 'hora_cierre' => '21:00', 'alcance' => 'semanal'];
+        $this->post('/gestion/horario/turnos', $datos)->assertSessionHasErrors(['cruces_origen', 'firma_origen']);
+        $this->assertSame('20:00:00', $turno->refresh()->hora_apertura);
+        $this->post('/gestion/horario/turnos', $datos + ['confirmacion_origen' => session('errors')->first('firma_origen')])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['19:00:00', '23:00:00'], [$turno->refresh()->hora_apertura, $turno->hora_cierre]);
+        $this->assertSame(1, Horario::whereDate('dia', $dia)->count());
+    }
+
+    /**
      * Fecha pasada, cierre antes de la apertura y solape con otro turno del día.
      *
      * @return void
@@ -154,10 +256,10 @@ class HorarioTest extends TestCase
             ->assertSessionHasErrors(['dia' => 'No se pueden abrir turnos en una fecha que ya ha pasado.']);
 
         $this->post('/gestion/horario/turnos', ['dia' => $dia, 'hora_apertura' => '23:00', 'hora_cierre' => '01:00'])
-            ->assertSessionHasErrors(['hora_cierre' => 'El cierre tiene que ser posterior a la apertura; un turno no puede pasar de medianoche.']);
+            ->assertSessionHasNoErrors();
 
         $this->post('/gestion/horario/turnos', ['dia' => $dia, 'hora_apertura' => '15:30', 'hora_cierre' => '18:00'])
-            ->assertSessionHasErrors(['hora_apertura' => 'Se solapa con el turno 1 de ese día (13:00 a 16:00).']);
+            ->assertSessionHasErrors(['hora_apertura' => 'Se solapa con el turno 1 del '.Carbon::parse($dia)->format('d/m/Y').' (13:00 a 16:00).']);
 
         // empezar justo cuando acaba el otro no es un solape
         $this->post('/gestion/horario/turnos', ['dia' => $dia, 'hora_apertura' => '16:00', 'hora_cierre' => '18:00'])
@@ -180,7 +282,7 @@ class HorarioTest extends TestCase
         $this->assertSame(['12:30:00', '16:30:00'], [$comida->refresh()->hora_apertura, $comida->hora_cierre]);
 
         $this->put("/gestion/horario/turnos/{$comida->id}", ['hora_apertura' => '12:30', 'hora_cierre' => '21:00'])
-            ->assertSessionHasErrors(['hora_apertura' => 'Se solapa con el turno 2 de ese día (20:00 a 23:30).']);
+            ->assertSessionHasErrors(['hora_apertura' => 'Se solapa con el turno 2 del '.Carbon::parse($dia)->format('d/m/Y').' (20:00 a 23:30).']);
     }
 
     /**
@@ -198,9 +300,65 @@ class HorarioTest extends TestCase
         $this->assertModelMissing($vacio);
 
         $this->delete("/gestion/horario/turnos/{$conPedido->id}")
-            ->assertSessionHas('error', 'No se puede borrar el turno 1 del '.$conPedido->dia->format('d/m/Y')
-                .' porque tiene un pedido con la recogida en él. Puedes cambiar sus horas mientras sigan incluyendo las recogidas pendientes.');
+            ->assertSessionHas('pedidos_horario', $conPedido->pedidos()->pluck('codigo')->all());
         $this->assertModelExists($conPedido);
+    }
+
+    /**
+     * La baja semanal conserva las otras jornadas y sigue vigente al recalcular el calendario.
+     *
+     * @return void
+     */
+    public function test_borrar_la_misma_franja_cada_semana(): void
+    {
+        $fecha = today()->addDays(3);
+        $datos = ['dia' => $fecha->toDateString(), 'hora_apertura' => '20:00', 'hora_cierre' => '01:00', 'alcance' => 'diario'];
+        $this->post('/gestion/horario/turnos', $datos)->assertSessionHasNoErrors();
+        $turno = Horario::whereDate('dia', $fecha)->sole();
+        $pagina = today()->toDateString();
+        $this->delete(route('gestion.horario.turnos.borrar', $turno), ['alcance' => 'semanal', 'desde_calendario' => $pagina])
+            ->assertRedirect(route('gestion.horario', ['desde' => $pagina]));
+        $this->get(route('gestion.horario', ['desde' => $fecha->copy()->addWeek()->toDateString()]))->assertOk();
+        $this->assertDatabaseMissing('horarios', ['dia' => $fecha->copy()->addWeek()->toDateString()], 'gestion');
+        $this->assertDatabaseHas('horarios', ['dia' => $fecha->copy()->addDay()->toDateString()], 'gestion');
+    }
+
+    /**
+     * La repetición avisa también cuando alcanza una fecha con turnos añadidos a mano.
+     *
+     * @return void
+     */
+    public function test_la_repeticion_detecta_fechas_manuales(): void
+    {
+        $fecha = today()->addDays(3);
+        $siguiente = $fecha->copy()->addWeek()->toDateString();
+        $this->turno($siguiente, 1, '12:00', '14:00');
+        HorarioHabitual::excepcion($siguiente);
+        $datos = ['dia' => $fecha->toDateString(), 'hora_apertura' => '13:00', 'hora_cierre' => '15:00', 'alcance' => 'semanal'];
+        $this->post('/gestion/horario/turnos', $datos)->assertSessionHasErrors(['cruces_horario', 'firma_horario']);
+        $this->assertContains($siguiente, session('errors')->get('cruces_horario'));
+        $this->post('/gestion/horario/turnos', $datos + ['confirmacion_horario' => session('errors')->first('firma_horario')])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('horarios', ['dia' => $siguiente, 'hora_apertura' => '12:00:00', 'hora_cierre' => '15:00:00'], 'gestion');
+    }
+
+    /**
+     * La ampliación de madrugada conserva los días a los que pertenecen las recogidas.
+     *
+     * @return void
+     */
+    public function test_la_repeticion_avisa_de_cruces_entre_jornadas(): void
+    {
+        $fecha = today()->addDays(3);
+        $madrugada = $fecha->copy()->addWeek();
+        $amanecer = $madrugada->copy()->addDay();
+        $existente = $this->turno($amanecer->toDateString(), 1, '00:30', '02:00');
+        $this->post('/gestion/horario/turnos', [
+            'dia' => $fecha->toDateString(), 'hora_apertura' => '20:00', 'hora_cierre' => '01:00', 'alcance' => 'semanal',
+        ])->assertSessionHasErrors(['cruces_madrugada']);
+        $this->assertSame([$madrugada->toDateString(), $amanecer->toDateString()], session('errors')->get('cruces_madrugada'));
+        $this->assertModelExists($existente);
+        $this->assertDatabaseMissing('horarios', ['dia' => $fecha->toDateString()], 'gestion');
     }
 
     /**

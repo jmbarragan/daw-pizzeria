@@ -7,6 +7,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Categoria;
+use App\Models\Producto;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\View\View;
 
@@ -18,6 +19,19 @@ use Illuminate\View\View;
  */
 class CartaController extends Controller
 {
+    /**
+     * Muestra la procedencia de las fotografías subidas de los productos visibles.
+     *
+     * @return View créditos de la carta
+     */
+    public function creditos(): View
+    {
+        $productos = Producto::enCarta()->whereNotNull('fotografia')
+            ->whereNotNull('credito_fotografia')->orderBy('nombre')->get();
+
+        return view('creditos', compact('productos'));
+    }
+
     /**
      * Carta completa, sin las categorías que se quedan vacías.
      *
@@ -39,6 +53,10 @@ class CartaController extends Controller
             ->sortBy('nombre')
             ->values();
 
-        return view('carta', compact('categorias', 'alergenos'));
+        $porAlergeno = $categorias->flatMap->productos->sortBy('nombre')->groupBy(
+            fn ($producto) => $producto->alergenos->modelKeys()
+        );
+
+        return view('carta', compact('categorias', 'alergenos', 'porAlergeno'));
     }
 }

@@ -119,11 +119,11 @@ class AyudaTest extends TestCase
      */
     public function test_cada_pantalla_de_gestion_tiene_ayuda(): void
     {
-        $this->get('/gestion/acceso')->assertSee('<summary>Ayuda</summary>', false);
+        $this->get('/gestion/acceso')->assertSee('<summary data-resumen-ayuda>', false);
 
         $this->actingAs($this->cuenta(Usuario::ROL_ADMINISTRADOR), 'personal');
         foreach (self::PANTALLAS as $pantalla) {
-            $this->assertStringContainsString('<summary>Ayuda</summary>', $this->get($pantalla)->assertOk()->getContent(), $pantalla);
+            $this->assertStringContainsString('<summary data-resumen-ayuda>', $this->get($pantalla)->assertOk()->getContent(), $pantalla);
         }
     }
 }

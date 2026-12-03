@@ -7,6 +7,7 @@
 namespace App\Models;
 
 use App\Notifications\RecuperarContrasena;
+use App\Servicios\RolDelEncargado;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -135,12 +136,15 @@ class Usuario extends Authenticatable
      */
     public static function rechazoAutomatico(): self
     {
-        return self::firstOrCreate(['email' => self::CORREO_DEL_RECHAZO_AUTOMATICO], [
-            'nombre' => 'Rechazo automático',
-            'contrasena' => Str::password(32),
-            'rol' => self::ROL_EMPLEADO,
-            'activo' => false,
-        ]);
+        // la gestión no da de alta personal: si falta, la cuenta se crea con el rol del encargado
+        return self::where('email', self::CORREO_DEL_RECHAZO_AUTOMATICO)->first()
+            ?? RolDelEncargado::mientras(fn () => self::create([
+                'email' => self::CORREO_DEL_RECHAZO_AUTOMATICO,
+                'nombre' => 'Rechazo automático',
+                'contrasena' => Str::password(32),
+                'rol' => self::ROL_EMPLEADO,
+                'activo' => false,
+            ]));
     }
 
     /**

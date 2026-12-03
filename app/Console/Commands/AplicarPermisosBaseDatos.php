@@ -155,5 +155,10 @@ class AplicarPermisosBaseDatos extends Command
             $conexion->statement("ALTER USER {$usuario} FAILED_LOGIN_ATTEMPTS 5 PASSWORD_LOCK_TIME 1");
             $this->info("Rol {$rol} asignado a {$usuario}");
         }
+
+        // el personal tiene además el rol del encargado, sin activar: lo activan las pantallas del administrador
+        $gestion = $conexion->getPdo()->quote(config('database.connections.gestion.username')).'@'.$anfitrion;
+        $conexion->statement("GRANT 'rol_encargado' TO {$gestion}");
+        $this->info("Rol rol_encargado concedido, sin activar, a {$gestion}");
     }
 }
