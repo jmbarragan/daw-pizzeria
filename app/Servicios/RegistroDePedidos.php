@@ -43,7 +43,9 @@ class RegistroDePedidos
      * @param  EnlaceDeSeguimiento  $enlaces  token del enlace de seguimiento
      */
     public function __construct(
+        /** Sortea el código de ocho caracteres que maneja el local. */
         private readonly CodigoDePedido $codigos,
+        /** Firma el enlace con que el cliente consulta el pedido. */
         private readonly EnlaceDeSeguimiento $enlaces,
     ) {}
 
@@ -56,19 +58,19 @@ class RegistroDePedidos
      * @param  CarbonInterface  $fechaPrevista  día de recogida previsto
      * @param  array<string, mixed>  $estado  columnas del estado; por defecto, pendiente por la web
      * @param  Cliente|null  $cuenta  cliente con la sesión iniciada; el pedido es suyo y no de un invitado nuevo
-     * @return Pedido
+     * @param  string|null  $privacidad  versión del texto aceptado en el pedido web
+     * @return Pedido pedido persistido con todas sus líneas
      *
      * @throws UniqueConstraintViolationException si el código se repite en todos los intentos
      */
     public function registrar(array $cliente, Collection $lineas, ?string $observaciones, CarbonInterface $fechaPrevista,
-        array $estado = ['canal' => 'web', 'estado' => 'pendiente'], ?Cliente $cuenta = null): Pedido
+        array $estado = ['canal' => 'web', 'estado' => 'pendiente'], ?Cliente $cuenta = null, ?string $privacidad = null): Pedido
     {
-        $pedido = DB::transaction(function () use ($cliente, $lineas, $observaciones, $fechaPrevista, $estado, $cuenta) {
-            if ($cuenta) {
-                // el nombre y el teléfono pueden cambiar de un pedido a otro; el correo es el de la cuenta
-                $cuenta->update(['nombre' => $cliente['nombre'], 'telefono' => $cliente['telefono']]);
-            }
+        $pedido = DB::transaction(function () use ($cliente, $lineas, $observaciones, $fechaPrevista, $estado, $cuenta, $privacidad) {
             $titular = $cuenta ?? Cliente::create($cliente);
+            if ($privacidad !== null) {
+                $titular->forceFill(['privacidad_aceptada' => $privacidad])->save();
+            }
             $pedido = $this->insertarPedido($titular, $observaciones, $fechaPrevista, $estado);
 
             DB::table('lineas_pedido')->insert($lineas->map(fn (array $linea) => [
@@ -100,7 +102,7 @@ class RegistroDePedidos
      * @param  Usuario  $quien  persona del personal que lo apunta
      * @param  string  $hora  hora de recogida HH:MM, una de las franjas del día
      * @param  Horario  $turno  turno al que pertenece esa hora
-     * @return Pedido
+     * @return Pedido pedido aceptado con su franja y la persona que lo anota
      *
      * @throws UniqueConstraintViolationException si el código se repite en todos los intentos
      */
@@ -113,7 +115,7 @@ class RegistroDePedidos
             'usuario_id' => $quien->id,
             'decidido_en' => now(),
             'horario_id' => $turno->id,
-            'hora_recogida' => $fechaPrevista->toDateString().' '.$hora.':00',
+            'hora_recogida' => $turno->fechaDeRecogida($hora),
         ]);
     }
 
@@ -124,7 +126,7 @@ class RegistroDePedidos
      * @param  string|null  $observaciones  notas del cliente
      * @param  CarbonInterface  $fechaPrevista  día de recogida previsto
      * @param  array<string, mixed>  $estado  columnas del estado
-     * @return Pedido
+     * @return Pedido cabecera recién insertada, antes de añadir las líneas
      *
      * @throws UniqueConstraintViolationException si el código se repite en todos los intentos
      */

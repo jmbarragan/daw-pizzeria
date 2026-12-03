@@ -1,0 +1,22 @@
+/* La jerarquía se apoya en los párrafos y encabezados del mensaje. */
+.fondo-correo {
+    color: #292524;
+    font-family: Arial, sans-serif;
+}
+
+h1 {
+    font-size: 20px;
+}
+
+.header a,
+.accion-correo {
+    color: #9b1c1c;
+}
+
+.header a {
+    font-size: 19px;
+}
+
+.footer p {
+    font-size: 13px;
+}

@@ -1,6 +1,10 @@
 {{-- Datos y confirmación del pedido (P-04, RF-04): sin cuenta, con la política de privacidad aceptada. --}}
-<x-plantilla.publica titulo="Tus datos" descripcion="Deja tu nombre, tu teléfono y tu correo para recoger tu pedido en La Focaccia di Trevi.">
+<x-plantilla.publica titulo="Tus datos" descripcion="Deja tu nombre, tu teléfono y tu correo para recoger tu pedido en La Focaccia di Trevi." :volver="route('cesta')">
     <h1 class="h2">Tus datos</h1>
+    @if ($fecha)
+        <p>Primer día previsto para recoger tu pedido: <strong>{{ $fecha->locale('es')->isoFormat('dddd D [de] MMMM') }}</strong>.
+            Te confirmaremos la hora al aceptar el pedido.</p>
+    @endif
 
     <x-estado-del-local :abierto="$abierto" :siguiente="$siguiente" :telefono="$telefono" />
 
@@ -8,11 +12,12 @@
         <div class="col-lg-7">
             <form method="POST" action="{{ route('pedido.confirmar') }}" novalidate>
                 @csrf
+                <input type="hidden" name="version_privacidad" value="{{ $versionDePrivacidad }}">
 
                 <div class="mb-3">
                     <label for="nombre" class="form-label">Nombre</label>
                     <input type="text" id="nombre" name="nombre" maxlength="80" required autocomplete="name"
-                           value="{{ old('nombre', $cuenta?->nombre) }}" @class(['form-control', 'is-invalid' => $errors->has('nombre')])>
+                           value="{{ $cuenta?->nombre ?? old('nombre') }}" @readonly($cuenta) @class(['form-control', 'is-invalid' => $errors->has('nombre')])>
                     @error('nombre')
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
@@ -21,7 +26,7 @@
                 <div class="mb-3">
                     <label for="telefono" class="form-label">Teléfono</label>
                     <input type="tel" id="telefono" name="telefono" required autocomplete="tel" inputmode="tel"
-                           aria-describedby="ayuda-telefono" value="{{ old('telefono', $cuenta?->telefono) }}"
+                           aria-describedby="ayuda-telefono" value="{{ $cuenta?->telefono ?? old('telefono') }}" @readonly($cuenta)
                            @class(['form-control', 'is-invalid' => $errors->has('telefono')])>
                     <div id="ayuda-telefono" class="form-text">Te llamamos solo si hay algún problema con el pedido.</div>
                     @error('telefono')
@@ -52,10 +57,11 @@
                     @enderror
                 </div>
 
+                @if ($pedirPrivacidad)
                 <div class="form-check mb-4">
                     <input type="checkbox" id="privacidad" name="privacidad" value="1" required
                            @class(['form-check-input', 'is-invalid' => $errors->has('privacidad')]) @checked(old('privacidad'))>
-                    <label for="privacidad" class="form-check-label">
+                    <label for="privacidad" class="form-check-label d-inline-block">
                         He leído la <a href="{{ route('privacidad') }}" target="_blank" rel="noopener">política de privacidad</a>
                         <span class="visually-hidden">(se abre en otra pestaña)</span>
                     </label>
@@ -63,9 +69,10 @@
                         <div class="invalid-feedback">{{ $message }}</div>
                     @enderror
                 </div>
+                @endif
 
                 <button type="submit" class="btn btn-primary btn-lg">Confirmar pedido</button>
-                <a href="{{ route('cesta') }}" class="btn btn-link">Volver a la cesta</a>
+                <a href="{{ route('cesta') }}" class="btn btn-link d-none d-lg-inline-flex">Volver a la cesta</a>
             </form>
         </div>
 
@@ -83,9 +90,7 @@
                 <p class="d-flex justify-content-between fw-bold border-top pt-2 mb-2">
                     <span>Total</span><span>{{ number_format($total, 2, ',', '.') }} €</span>
                 </p>
-                <p class="small mb-1">
-                    Alérgenos: {{ $alergenos->isEmpty() ? 'ninguno declarado' : mb_strtolower($alergenos->implode(', ')) }}.
-                </p>
+                <p class="small mb-1"><x-lista-iconos-alergenos :alergenos="$alergenos" /></p>
                 <p class="small mb-0">Pago al recoger.</p>
             </div>
         </aside>

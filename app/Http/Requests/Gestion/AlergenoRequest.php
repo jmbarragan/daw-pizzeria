@@ -19,7 +19,7 @@ use Illuminate\Validation\Rule;
 class AlergenoRequest extends FormRequest
 {
     /**
-     * Ya ha pasado por «auth:personal»: cualquier persona del personal mantiene el catálogo.
+     * La ruta comprueba el rol antes de validar los datos del catálogo.
      *
      * @return bool
      */
@@ -41,6 +41,8 @@ class AlergenoRequest extends FormRequest
             'nombre' => ['required', ...ReglasDeDatos::nombre(40),
                 Rule::unique('alergenos', 'nombre')->ignore($alergeno instanceof Alergeno ? $alergeno->id : null)],
             'descripcion' => ['required', 'string', 'min:5', 'max:255'],
+            'icono' => ['nullable', Rule::in(array_keys(Alergeno::DISTINTIVOS + Alergeno::ICONOS_ADICIONALES))],
+            'color' => ['nullable', 'regex:/^#[0-9a-f]{6}$/i'],
         ];
     }
 
@@ -70,13 +72,15 @@ class AlergenoRequest extends FormRequest
     /**
      * Datos listos para guardar, sin espacios sobrantes.
      *
-     * @return array{nombre: string, descripcion: string}
+     * @return array{nombre: string, descripcion: string, icono: string|null, color: string|null}
      */
     public function datos(): array
     {
         return [
             'nombre' => trim((string) $this->input('nombre')),
             'descripcion' => trim((string) $this->input('descripcion')),
+            'icono' => $this->input('icono'),
+            'color' => $this->input('color'),
         ];
     }
 }

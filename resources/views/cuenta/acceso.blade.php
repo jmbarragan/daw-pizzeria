@@ -24,6 +24,7 @@
                 @error('contrasena') <div class="invalid-feedback">{{ $message }}</div> @enderror
             </div>
 
+            <x-recordar-correo perfil="cliente" />
             <button type="submit" class="btn btn-primary w-100">Entrar</button>
         </form>
 

@@ -1,5 +1,5 @@
 {{-- Petición del enlace para cambiar la contraseña (CU-08, 2a). --}}
-<x-plantilla.gestion titulo="Recuperar la contraseña" :con-menu="false">
+<x-plantilla.gestion titulo="Recuperar la contraseña" :con-menu="false" :volver="route('gestion.acceso')">
     <x-gestion.ayuda>
         <p class="mb-0">El enlace sirve una hora y una sola vez. Por seguridad, la respuesta es la misma aunque el correo no
             sea de nadie: si no te llega en unos minutos, mira en el correo no deseado o pide a un administrador que revise
@@ -26,5 +26,5 @@
         <button type="submit" class="btn btn-primary w-100 justify-content-center">Enviar el enlace</button>
     </form>
 
-    <p class="mt-3 text-center"><a href="{{ route('gestion.acceso') }}">Volver al inicio de sesión</a></p>
+    <p class="mt-3 text-center d-none d-lg-block"><a href="{{ route('gestion.acceso') }}">Volver al inicio de sesión</a></p>
 </x-plantilla.gestion>

@@ -20,6 +20,24 @@ use Tests\TestCase;
  */
 class CategoriasTest extends TestCase
 {
+    /**
+     * Una inserción confirmada mueve solo las categorías contiguas al puesto elegido.
+     *
+     * @return void
+     */
+    public function test_confirmar_insercion_en_un_puesto_ocupado(): void
+    {
+        $primera = Categoria::create(['nombre' => 'Bebidas', 'orden' => 2, 'activa' => true]);
+        $ultima = Categoria::create(['nombre' => 'Postres', 'orden' => 4, 'activa' => true]);
+        $datos = ['nombre' => 'Entrantes', 'orden' => 2, 'activa' => '1'];
+        $this->post('/gestion/carta/categorias', $datos)->assertSessionHas('orden_ocupado');
+        $this->assertSame(2, $primera->refresh()->orden);
+        $this->post('/gestion/carta/categorias', $datos + ['orden_visto' => session('orden_ocupado.firma'), 'colocacion' => 'insertar'])
+            ->assertSessionHas('estado');
+        $this->assertSame(3, $primera->refresh()->orden);
+        $this->assertSame(4, $ultima->refresh()->orden);
+    }
+
     use RefreshDatabase;
 
     /**
@@ -43,7 +61,7 @@ class CategoriasTest extends TestCase
             'nombre' => 'Elena Navarro',
             'email' => 'elena.navarro@focaccia.example',
             'contrasena' => $this->contrasenaDePrueba(),
-            'rol' => Usuario::ROL_EMPLEADO,
+            'rol' => Usuario::ROL_ADMINISTRADOR,
             'activo' => true,
         ]), 'personal');
     }
@@ -98,7 +116,7 @@ class CategoriasTest extends TestCase
             ->assertRedirect('/gestion/carta/categorias/nueva')
             ->assertSessionHasErrors([
                 'nombre' => 'Ya hay una categoría con ese nombre.',
-                'orden' => 'El orden va de 0 a 255; las categorías con número más bajo salen antes.',
+                'orden' => 'El orden va de 1 a 255; las categorías con número más bajo salen antes.',
             ]);
 
         $this->post('/gestion/carta/categorias', ['nombre' => 'P', 'orden' => 'primero'])

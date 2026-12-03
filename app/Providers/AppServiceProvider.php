@@ -10,6 +10,7 @@ use App\Http\Controllers\PedidoController;
 use App\Servicios\CorreoSaliente;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
@@ -56,6 +57,14 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(NotificationSending::class, function (NotificationSending $envio): void {
             if ($envio->channel === 'mail') {
                 app(CorreoSaliente::class)->aplicar();
+            }
+        });
+
+        // El conversor de estilos envuelve el aviso en un documento. El buzón ya aporta ese marco.
+        Event::listen(MessageSending::class, function (MessageSending $envio): void {
+            $html = $envio->message->getHtmlBody();
+            if (is_string($html) && preg_match('~<body[^>]*>\s*(<div class="fondo-correo"[^>]*>.*</div>)\s*</body>~s', $html, $partes)) {
+                $envio->message->html($partes[1]);
             }
         });
 

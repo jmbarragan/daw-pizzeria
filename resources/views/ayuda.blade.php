@@ -13,7 +13,7 @@
 @endphp
 
 <x-plantilla.publica titulo="Ayuda" descripcion="Cómo pedir para recoger en La Focaccia di Trevi, cuándo recogerlo, cómo cancelar y los alérgenos.">
-    <h1 class="h2">Ayuda</h1>
+    <h1 class="h2"><x-iconos.ayuda /> Ayuda</h1>
     <p>Las dudas más habituales. Si no encuentras la tuya, llámanos
         @if ($telefono)
             al <a href="tel:{{ $telefono }}">{{ $telefono }}</a>

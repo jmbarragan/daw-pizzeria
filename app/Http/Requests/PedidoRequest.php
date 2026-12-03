@@ -6,6 +6,7 @@
 
 namespace App\Http\Requests;
 
+use App\Servicios\AjustesPublicos;
 use App\Validacion\ReglasDeDatos;
 use App\Validacion\Telefono;
 use Illuminate\Foundation\Http\FormRequest;
@@ -35,11 +36,11 @@ class PedidoRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        $cuenta = $this->user('cliente');
         $this->merge([
-            'nombre' => trim((string) $this->input('nombre')),
-            'telefono' => Telefono::normalizar((string) $this->input('telefono')),
-            // con la sesión iniciada el correo es siempre el de la cuenta, aunque se cambie en el formulario
-            'email' => $this->user('cliente')->email ?? trim((string) $this->input('email')),
+            'nombre' => $cuenta->nombre ?? trim((string) $this->input('nombre')),
+            'telefono' => $cuenta->telefono ?? Telefono::normalizar((string) $this->input('telefono')),
+            'email' => $cuenta->email ?? trim((string) $this->input('email')),
             'observaciones' => trim((string) $this->input('observaciones')),
         ]);
     }
@@ -56,7 +57,8 @@ class PedidoRequest extends FormRequest
             'telefono' => ['required', ...ReglasDeDatos::telefono()],
             'email' => ['required', ...ReglasDeDatos::correo()],
             'observaciones' => ['nullable', 'string', 'max:255'],
-            'privacidad' => ['accepted'],
+            'privacidad' => $this->user('cliente')?->getAttribute('privacidad_aceptada') === app(AjustesPublicos::class)->versionDePrivacidad()
+                ? [] : ['accepted'],
         ];
     }
 

@@ -6,6 +6,7 @@
 
 namespace App\Http\Requests\Gestion;
 
+use App\Models\Ajuste;
 use App\Validacion\ReglasDeDatos;
 use App\Validacion\Telefono;
 use Illuminate\Foundation\Http\FormRequest;
@@ -50,14 +51,21 @@ class AjustesRequest extends FormRequest
      */
     public function rules(): array
     {
+        $correo = Ajuste::whereIn('clave', ['smtp_servidor', 'smtp_puerto', 'smtp_usuario'])->pluck('valor', 'clave');
+        $cambiaCorreo = $this->filled('smtp_contrasena') || $this->boolean('reiniciar_smtp') ||
+            $correo->contains(fn ($valor, $clave) => (string) $valor !== (string) $this->input($clave));
+
         return [
             'telefono_local' => ['required', ...ReglasDeDatos::telefono()],
             'direccion_local' => ['required', 'string', 'min:5', 'max:150'],
             'politica_privacidad' => ['required', 'string', 'min:50', 'max:5000'],
-            'smtp_servidor' => ['required', ...ReglasDeDatos::servidorDeCorreo()],
-            'smtp_puerto' => ['required', 'integer', 'between:1,65535'],
-            'smtp_usuario' => ['required', 'string', 'max:254'],
-            'smtp_contrasena' => ['nullable', 'string', 'max:255'],
+            'smtp_servidor' => ['exclude_if:reiniciar_smtp,1', 'nullable', 'required_with:smtp_contrasena', ...ReglasDeDatos::servidorDeCorreo()],
+            'smtp_puerto' => ['exclude_if:reiniciar_smtp,1', 'nullable', 'required_with:smtp_contrasena', 'integer', 'between:1,65535'],
+            'smtp_usuario' => ['exclude_if:reiniciar_smtp,1', 'nullable', 'required_with:smtp_contrasena', 'string', 'max:254'],
+            'smtp_contrasena' => ['exclude_if:reiniciar_smtp,1', 'nullable', 'string', 'max:255'],
+            'reiniciar_smtp' => ['sometimes', 'accepted'],
+            'contrasena_actual' => $cambiaCorreo
+                ? ['required', 'string', 'max:255', 'current_password:personal'] : ['nullable'],
         ];
     }
 
@@ -71,6 +79,7 @@ class AjustesRequest extends FormRequest
         return [
             'telefono_local.regex' => 'Indica un teléfono de 9 cifras, o con el prefijo del país (+…).',
             'smtp_servidor.regex' => 'Escribe solo el nombre del servidor, como smtp.gmail.com, sin «https://» ni barras.',
+            'contrasena_actual.current_password' => 'La contraseña de gestión no es correcta.',
             'politica_privacidad.min' => 'La política de privacidad tiene que decir al menos quién es el responsable y para qué se usan los datos.',
         ];
     }

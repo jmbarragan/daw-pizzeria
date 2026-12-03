@@ -42,7 +42,7 @@ class GestionDeClientesTest extends TestCase
             'nombre' => 'Pablo Gil',
             'email' => 'pablo.gil@focaccia.example',
             'contrasena' => $this->contrasenaDePrueba(),
-            'rol' => Usuario::ROL_EMPLEADO,
+            'rol' => Usuario::ROL_ADMINISTRADOR,
             'activo' => true,
         ]), 'personal');
 
@@ -100,7 +100,7 @@ class GestionDeClientesTest extends TestCase
     public function test_listado_y_busqueda(): void
     {
         $this->get('/gestion/clientes')->assertOk()
-            ->assertSee('Lucía Fernández')->assertSee('Jorge Ruiz')->assertSee('Rosa Gil')->assertSee('Con cuenta');
+            ->assertSee('Lucía Fernández')->assertSee('Jorge Ruiz')->assertSee('Rosa Gil')->assertSee('Registrado');
 
         $this->get('/gestion/clientes?buscar=ruiz')->assertSee('Jorge Ruiz')->assertDontSee('Lucía Fernández');
         $this->get('/gestion/clientes?buscar=100 777')->assertSee('Rosa Gil')->assertDontSee('Jorge Ruiz');

@@ -60,15 +60,15 @@ class ReglasDeLaBaseDeDatosTest extends TestCase
             ],
             'línea con cantidad 0' => [
                 "INSERT INTO lineas_pedido VALUES (2, 2, 'Focaccia', 6.00, 0)",
-                'ck_lineas_pedido_cantidad',
+                'ck_cantidad_positiva',
             ],
             'producto con precio 0' => [
                 'UPDATE productos SET precio = 0 WHERE id = 1',
                 'ck_productos_precio',
             ],
-            'turno que cierra antes de abrir' => [
-                "INSERT INTO horarios (dia, turno, hora_apertura, hora_cierre) VALUES ('2026-11-09', 1, '23:00', '20:00')",
-                'ck_horarios_horas',
+            'turno vacío' => [
+                "INSERT INTO horarios (dia, turno, hora_apertura, hora_cierre) VALUES ('2026-11-09', 1, '23:00', '23:00')",
+                'ck_turno_con_duracion',
             ],
             'fecha que no existe (31/11)' => [
                 "INSERT INTO horarios (dia, turno, hora_apertura, hora_cierre) VALUES ('2026-11-31', 1, '20:00', '23:00')",
@@ -92,11 +92,11 @@ class ReglasDeLaBaseDeDatosTest extends TestCase
             ],
             'código de pedido en minúsculas' => [
                 "INSERT INTO pedidos (codigo, cliente_id, token_seguimiento, fecha_prevista) VALUES ('7b3e0a27', 1, SHA2('m', 256), '2027-01-03')",
-                'ck_pedidos_codigo',
+                'ck_codigo_original',
             ],
             'código cuyo año no es el de la fecha prevista' => [
                 "INSERT INTO pedidos (codigo, cliente_id, token_seguimiento, fecha_prevista) VALUES ('ABCDEF25', 1, SHA2('a', 256), '2026-11-20')",
-                'ck_pedidos_codigo',
+                'ck_codigo_original',
             ],
             'pedido sin fecha prevista' => [
                 "INSERT INTO pedidos (cliente_id, token_seguimiento) VALUES (1, SHA2('f', 256))",

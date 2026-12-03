@@ -126,6 +126,20 @@ class SeguimientoYCancelacionTest extends TestCase
     }
 
     /**
+     * El paso actual conserva el fondo verde al llegar a «Recogido».
+     *
+     * @return void
+     */
+    public function test_el_paso_recogido_conserva_su_color(): void
+    {
+        $pedido = $this->pedido('aceptado');
+        $pedido->estado = 'recogido';
+
+        $this->view('seguimiento', ['pedido' => $pedido, 'total' => 30, 'anteriores' => []])
+            ->assertSee('text-bg-success" aria-current="step">Recogido', false);
+    }
+
+    /**
      * Pendiente: ofrece cancelar, pero antes pregunta, y preguntar no cambia nada.
      *
      * @return void

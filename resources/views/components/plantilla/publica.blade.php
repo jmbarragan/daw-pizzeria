@@ -4,7 +4,7 @@
     Las páginas de error sin sesión disponible pasan :con-cesta="false", y las
     de un pedido concreto (recibido y seguimiento), :indexar="false".
 --}}
-@props(['titulo', 'descripcion' => 'Pizzas al horno de leña para recoger en el local. Pide en la web y pasa a por tu pedido.', 'conCesta' => true, 'indexar' => true])
+@props(['titulo', 'descripcion' => 'Pizzas al horno de leña para recoger en el local. Pide en la web y pasa a por tu pedido.', 'conCesta' => true, 'indexar' => true, 'volver' => null])
 
 @php
     $productosEnCesta = $conCesta ? array_sum(session('cesta', [])) : 0;
@@ -31,16 +31,21 @@
     <div class="franja-publica">Pedidos para recoger · Pago en el local</div>
     <header class="cabecera-publica">
         <nav class="navbar container" aria-label="Menú principal">
+            <x-volver-movil :destino="$volver ?? url('/')" :solo-con-historial="request()->routeIs('inicio')" />
             <a class="marca-publica" href="{{ url('/') }}" aria-label="La Focaccia di Trevi, inicio">
                 <span>La Focaccia</span> <em>di Trevi</em>
             </a>
-            <div id="menu-publico">
+            <button type="button" class="btn btn-outline-secondary boton-menu" data-abrir-menu aria-expanded="false" aria-controls="menu-publico" aria-label="Menú principal">
+                <x-iconos.menu />
+            </button>
+            <div id="menu-publico" class="panel-menu">
                 <ul class="navbar-nav ms-auto">
                     <li class="nav-item"><a class="nav-link" href="{{ url('/') }}" @if (request()->routeIs('inicio')) aria-current="page" @endif>Inicio</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ url('/carta') }}" @if (request()->routeIs('carta')) aria-current="page" @endif>Carta</a></li>
                     {{-- las páginas de error sin sesión no saben si hay alguien dentro --}}
                     @if ($conCesta && auth('cliente')->check())
                         <li class="nav-item"><a class="nav-link" href="{{ route('mis-pedidos') }}">Mis pedidos</a></li>
+                        <li class="nav-item"><a class="nav-link" href="{{ route('mi-cuenta') }}">Mi cuenta</a></li>
                         <li class="nav-item">
                             <form method="POST" action="{{ route('salir') }}">
                                 @csrf
@@ -96,9 +101,12 @@
                 @if ($direccionPie)<p>{{ $direccionPie }}</p>@endif
                 @if ($telefonoPie)<p><a href="tel:{{ $telefonoPie }}">{{ $telefonoPie }}</a></p>@endif
                 <a href="{{ url('/').'#horario' }}" data-destacar="horario">Consultar horarios</a></div>
-            <nav aria-label="Información"><a href="{{ route('ayuda') }}">Ayuda</a><a href="{{ route('privacidad') }}">Política de privacidad</a></nav>
+            <nav aria-label="Información"><a href="{{ route('ayuda') }}"><x-iconos.ayuda /> Ayuda</a><a href="{{ route('privacidad') }}">Política de privacidad</a></nav>
             <p class="nota-pie">Solo cookies técnicas · <a href="{{ route('creditos') }}">Créditos de los recursos</a></p>
         </div>
     </footer>
+    @auth('cliente')
+        <x-gestion.confirmacion />
+    @endauth
 </body>
 </html>

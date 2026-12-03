@@ -162,14 +162,18 @@ class MisPedidosTest extends TestCase
         $lucia = $this->lucia();
         $this->actingAs($lucia, 'cliente')->post('/mis-pedidos/1A2B3C26/repetir');
 
-        $this->get('/pedido')->assertSee('value="Lucía Fernández"', false)->assertSee('readonly', false);
+        $this->get('/pedido')->assertSee('value="Lucía Fernández"', false)->assertSee('readonly', false)
+            ->assertSee('name="privacidad"', false);
         $this->post('/pedido', ['nombre' => 'Lucía F.', 'telefono' => '100 12 34 56', 'email' => 'otro@example.com', 'privacidad' => '1'])
             ->assertRedirect('/pedido/recibido');
 
         $pedido = Pedido::latest('id')->first();
-        $this->assertSame([$lucia->id, 'lucia@example.com', 'Lucía F.'], [$pedido->cliente_id, $pedido->cliente->email, $pedido->cliente->nombre]);
+        $this->assertSame([$lucia->id, 'lucia@example.com', 'Lucía Fernández'], [$pedido->cliente_id, $pedido->cliente->email, $pedido->cliente->nombre]);
         $this->assertSame(2, Cliente::count());
         $this->get('/pedido/recibido')->assertDontSee('Crear la cuenta');
+        $this->post('/mis-pedidos/1A2B3C26/repetir');
+        $this->get('/pedido')->assertDontSee('name="privacidad"', false);
+        $this->post('/pedido')->assertRedirect('/pedido/recibido');
     }
 
     /**

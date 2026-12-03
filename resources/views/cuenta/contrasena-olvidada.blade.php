@@ -1,5 +1,5 @@
 {{-- Petición del enlace para cambiar la contraseña de un cliente. La respuesta no dice si el correo tiene cuenta. --}}
-<x-plantilla.publica titulo="Contraseña olvidada" descripcion="Pide un enlace para elegir otra contraseña." :indexar="false">
+<x-plantilla.publica titulo="Contraseña olvidada" descripcion="Pide un enlace para elegir otra contraseña." :indexar="false" :volver="route('acceder')">
     <div style="max-width: 26rem" class="mx-auto">
         <h1 class="h2">¿Has olvidado la contraseña?</h1>
         <p>Escribe el correo de tu cuenta y te mandaremos un enlace para elegir otra.</p>
@@ -15,6 +15,6 @@
             <button type="submit" class="btn btn-primary w-100">Enviar el enlace</button>
         </form>
 
-        <p class="mt-3 text-center"><a href="{{ route('acceder') }}">Volver a «Acceder»</a></p>
+        <p class="mt-3 text-center d-none d-lg-block"><a href="{{ route('acceder') }}">Volver a «Acceder»</a></p>
     </div>
 </x-plantilla.publica>

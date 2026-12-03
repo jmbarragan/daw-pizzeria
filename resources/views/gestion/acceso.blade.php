@@ -31,6 +31,7 @@
             @enderror
         </div>
 
+        <x-recordar-correo perfil="personal" />
         <button type="submit" class="btn btn-primary w-100 justify-content-center">Entrar</button>
     </form>
 

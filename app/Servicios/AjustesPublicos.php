@@ -21,6 +21,16 @@ use Illuminate\Support\Facades\DB;
 class AjustesPublicos
 {
     /**
+     * Identifica el texto publicado para saber si debe volver a mostrarse en el pedido.
+     *
+     * @return string huella del texto de privacidad
+     */
+    public function versionDePrivacidad(): string
+    {
+        return hash('sha256', $this->valor('politica_privacidad', '') ?? '');
+    }
+
+    /**
      * Ajustes ya leídos en esta petición.
      *
      * @var array<string, string|null>|null

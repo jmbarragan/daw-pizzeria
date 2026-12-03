@@ -20,6 +20,26 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Producto extends Model
 {
     /**
+     * Dirección de la fotografía del local o de la que acompaña al catálogo inicial.
+     *
+     * @param  int  $ancho  copia de 320 o 640 píxeles
+     * @return string|null dirección del archivo, si hay una fotografía disponible
+     */
+    public function imagen(int $ancho): ?string
+    {
+        if ($this->fotografia) {
+            return route('carta.foto', $this->fotografia.'-'.$ancho.'.webp');
+        }
+        if ($this->nombre === 'Margherita') {
+            return asset('imagenes/pizza-mesa-'.($ancho <= 320 ? 480 : 960).'.webp');
+        }
+        $catalogo = config('fotos-carta');
+        $archivo = $catalogo[$this->nombre][0] ?? null;
+
+        return $archivo ? asset('img/productos/'.$archivo.'-'.$ancho.'.webp') : null;
+    }
+
+    /**
      * Fecha de alta.
      *
      * @var string

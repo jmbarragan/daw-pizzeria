@@ -11,6 +11,7 @@ use App\Models\Producto;
 use App\Servicios\Cesta;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -31,7 +32,9 @@ class MisPedidosController extends Controller
     public function listado(Request $peticion): View
     {
         $pedidos = Pedido::query()
-            ->where('cliente_id', $peticion->user('cliente')->id)
+            ->where(fn ($consulta) => $consulta->where('cliente_id', $peticion->user('cliente')->id)
+                ->orWhereIn('pedidos.id', DB::table('invitaciones_telefonicas')->select('pedido_id')
+                    ->where('cuenta_id', $peticion->user('cliente')->id)))
             ->join('v_pedidos_totales as totales', 'totales.pedido_id', '=', 'pedidos.id')
             ->select('pedidos.*', 'totales.total as importe')
             ->orderByDesc('pedidos.creado_en')
@@ -55,8 +58,13 @@ class MisPedidosController extends Controller
     public function repetir(Request $peticion, Pedido $pedido, Cesta $cesta): RedirectResponse
     {
         // un pedido de otro cliente responde igual que uno que no existe
-        abort_unless($pedido->cliente_id === $peticion->user('cliente')->id, 404);
+        $cuenta = $peticion->user('cliente')->id;
+        abort_unless($pedido->cliente_id === $cuenta || DB::table('invitaciones_telefonicas')
+            ->where('pedido_id', $pedido->id)->where('cuenta_id', $cuenta)->exists(), 404);
 
+        if ($pedido->lineas->contains(fn ($linea) => $linea->cantidad > 20)) {
+            return redirect()->route('mis-pedidos')->with('error', 'Para repetir un pedido con más de 20 unidades del mismo producto, llama al local.');
+        }
         $fuera = [];
         foreach ($pedido->lineas as $linea) {
             $producto = Producto::enCarta()

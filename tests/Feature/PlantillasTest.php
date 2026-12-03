@@ -38,6 +38,21 @@ class PlantillasTest extends TestCase
     }
 
     /**
+     * El botón de volver del móvil solo muestra una flecha, así que lleva su
+     * nombre como texto oculto dentro del enlace: el TAW no da por bueno un
+     * enlace cuyo nombre esté únicamente en aria-label.
+     *
+     * @return void
+     */
+    public function test_el_boton_de_volver_tiene_texto_propio(): void
+    {
+        $this->get('/carta')
+            ->assertOk()
+            ->assertSee('<span class="visually-hidden">Volver a la página anterior</span>', false)
+            ->assertDontSee('aria-label="Volver a la página anterior"', false);
+    }
+
+    /**
      * La cesta de la cabecera suma las unidades guardadas en la sesión.
      *
      * @return void

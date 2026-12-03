@@ -9,9 +9,11 @@ namespace Tests\Feature;
 use App\Models\Horario;
 use App\Models\Pedido;
 use App\Models\Usuario;
+use App\Notifications\InvitacionTelefonica;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 /**
@@ -134,13 +136,75 @@ class PedidoTelefonicoTest extends TestCase
     }
 
     /**
+     * Un mismo teléfono puede devolver varias fichas y ninguna queda seleccionada al recibirlas.
+     *
+     * @return void
+     */
+    public function test_buscar_por_telefono_compartido(): void
+    {
+        foreach (['Primera ficha', 'Segunda ficha'] as $nombre) {
+            DB::table('clientes')->insert(['nombre' => $nombre, 'telefono' => '+34100666777']);
+        }
+        $this->post(route('gestion.pedidos.telefonico.buscar'), ['busqueda' => '100 666 777'])
+            ->assertSessionHas('coincidencias', fn ($filas) => count($filas) === 2);
+    }
+
+    /**
+     * El segundo enlace invalida al primero y una invitación usada tampoco puede reutilizarse.
+     *
+     * @return void
+     */
+    public function test_invitacion_renovable_de_un_solo_uso(): void
+    {
+        Notification::fake();
+        $this->post('/gestion/pedidos/telefonico', $this->datos(['invitar' => '1']))->assertSessionHasErrors('email');
+        $this->post('/gestion/pedidos/telefonico', $this->datos(['invitar' => '1', 'email' => 'cliente@example.test']))->assertSessionHasNoErrors();
+        $pedido = Pedido::sole();
+        $destino = fn () => Notification::sent($pedido->cliente, InvitacionTelefonica::class)
+            ->last()->toMail($pedido->cliente)->actionUrl;
+        $primero = $destino();
+        $this->post(route('gestion.pedidos.invitar', $pedido))->assertSessionHasNoErrors();
+        $segundo = $destino();
+        $this->get($primero)->assertGone();
+        $this->get($segundo)->assertOk();
+        $clave = $this->contrasenaDePrueba();
+        $this->post($segundo, ['contrasena' => $clave, 'contrasena_confirmation' => $clave, 'privacidad' => '1'])->assertSessionHasNoErrors();
+        $this->get($segundo)->assertGone();
+        $this->assertNotNull($pedido->cliente->refresh()->email_verificado_en);
+    }
+
+    /**
+     * El cambio de hora no acorta la invitación de primavera ni alarga la de otoño.
+     *
+     * @return void
+     */
+    public function test_la_invitacion_dura_24_horas_en_ambos_cambios_de_hora(): void
+    {
+        Notification::fake();
+        $this->post('/gestion/pedidos/telefonico', $this->datos(['email' => 'cliente@example.test']))->assertSessionHasNoErrors();
+        $pedido = Pedido::sole();
+
+        foreach (['2027-03-27', '2027-10-30'] as $dia) {
+            $emision = Carbon::parse($dia.' 18:00', 'Europe/Madrid');
+            $this->travelTo($emision);
+            $this->post(route('gestion.pedidos.invitar', $pedido))->assertSessionHasNoErrors();
+            $enlace = Notification::sent($pedido->cliente, InvitacionTelefonica::class)->last()->toMail($pedido->cliente)->actionUrl;
+            $limite = $emision->copy()->utc()->addHours(24);
+            $this->travelTo($limite->copy()->subSecond());
+            $this->get($enlace)->assertOk();
+            $this->travelTo($limite);
+            $this->get($enlace)->assertGone();
+        }
+    }
+
+    /**
      * Por teléfono no hay máximo de pizzas: 25 se apuntan sin problema.
      *
      * @return void
      */
     public function test_sin_maximo_de_pizzas(): void
     {
-        $unidades = [$this->productos['Margherita'] => 20, $this->productos['Diavola'] => 5];
+        $unidades = [$this->productos['Margherita'] => 25];
 
         $this->post('/gestion/pedidos/telefonico', $this->datos(['unidades' => $unidades]))->assertSessionHasNoErrors();
 
@@ -148,7 +212,7 @@ class PedidoTelefonicoTest extends TestCase
     }
 
     /**
-     * Sin productos, con 21 de uno, con un agotado o con una hora que no está: no se apunta.
+     * Sin productos, con una cantidad negativa, con un agotado o con una hora que no está: no se apunta.
      *
      * @return void
      */
@@ -157,8 +221,8 @@ class PedidoTelefonicoTest extends TestCase
         $this->post('/gestion/pedidos/telefonico', $this->datos(['unidades' => [$this->productos['Margherita'] => 0]]))
             ->assertSessionHasErrors(['unidades' => 'Apunta al menos un producto.']);
 
-        $this->post('/gestion/pedidos/telefonico', $this->datos(['unidades' => [$this->productos['Margherita'] => 21]]))
-            ->assertSessionHasErrors(['unidades.'.$this->productos['Margherita'] => 'Cada producto va de 1 a 20 unidades.']);
+        $this->post('/gestion/pedidos/telefonico', $this->datos(['unidades' => [$this->productos['Margherita'] => -1]]))
+            ->assertSessionHasErrors(['unidades.'.$this->productos['Margherita']]);
 
         $this->post('/gestion/pedidos/telefonico', $this->datos(['unidades' => [$this->productos['Tartufo'] => 1]]))
             ->assertSessionHasErrors(['unidades' => 'Algún producto ya no se puede pedir: está agotado o fuera de la carta.']);

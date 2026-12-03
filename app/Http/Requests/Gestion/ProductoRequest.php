@@ -54,6 +54,8 @@ class ProductoRequest extends FormRequest
             'nombre' => ['required', ...ReglasDeDatos::nombre(60),
                 Rule::unique('productos', 'nombre')->ignore($producto instanceof Producto ? $producto->id : null)],
             'descripcion' => ['nullable', 'string', 'max:255'],
+            'fotografia' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp', 'max:4096', 'dimensions:max_width=3000,max_height=3000'],
+            'credito_fotografia' => ['required_with:fotografia', 'nullable', 'string', 'max:255'],
             'categoria_id' => ['required', 'integer', 'exists:categorias,id'],
             'precio' => ['required', ...ReglasDeDatos::precio()],
             'alergenos' => ['array'],

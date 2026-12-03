@@ -46,7 +46,9 @@ class AjustesTest extends TestCase
         parent::setUp();
         $this->travelTo(Carbon::parse('2026-11-06 22:00'));
         $this->sembrar();
-        $this->actingAs(Usuario::findOrFail(1), 'personal');
+        $administradora = Usuario::findOrFail(1);
+        $administradora->forceFill(['contrasena' => $this->contrasenaDePrueba()])->save();
+        $this->actingAs($administradora, 'personal');
     }
 
     /**
@@ -65,6 +67,7 @@ class AjustesTest extends TestCase
             'smtp_puerto' => '465',
             'smtp_usuario' => 'pedidos@correo.example',
             'smtp_contrasena' => '',
+            'contrasena_actual' => $this->contrasenaDePrueba(),
         ];
     }
 
@@ -142,6 +145,12 @@ class AjustesTest extends TestCase
             config('mail.mailers.smtp.host'), config('mail.mailers.smtp.port'), config('mail.mailers.smtp.username'),
             config('mail.mailers.smtp.password'), config('mail.mailers.smtp.scheme'),
         ]);
+        $this->put('/gestion/ajustes', $this->formulario(['reiniciar_smtp' => '1', 'contrasena_actual' => 'incorrecta']))
+            ->assertSessionHasErrors('contrasena_actual');
+        $this->assertTrue($correo->aplicar());
+        $this->put('/gestion/ajustes', $this->formulario(['reiniciar_smtp' => '1']))->assertSessionHasNoErrors();
+        $this->assertFalse($correo->aplicar());
+        $this->assertSame('mailpit.local', config('mail.mailers.smtp.host'));
     }
 
     /**

@@ -21,7 +21,7 @@ RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --pr
 FROM php:8.4-apache
 
 COPY --from=mlocati/php-extension-installer:2.7 /usr/bin/install-php-extensions /usr/local/bin/
-RUN install-php-extensions pdo_mysql intl bcmath zip opcache
+RUN install-php-extensions pdo_mysql intl bcmath zip opcache gd
 
 # Apache sirve la carpeta public y deja pasar las direcciones de Laravel
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public

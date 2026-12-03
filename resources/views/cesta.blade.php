@@ -23,7 +23,7 @@
         @endif
 
         <div class="table-responsive">
-            <table class="table align-middle">
+            <table class="table align-middle tabla-cesta">
                 <caption class="visually-hidden">Productos de tu cesta</caption>
                 <thead>
                     <tr>
@@ -51,7 +51,7 @@
                                     <button type="submit" class="btn btn-sm btn-outline-secondary" @disabled($unidades <= 1 || ! $producto->disponible)
                                             aria-label="Una unidad menos de {{ $producto->nombre }}">−</button>
                                 </form>
-                                <span class="mx-2">{{ $unidades }}<span class="visually-hidden"> unidades</span></span>
+                                <span class="cantidad-cesta">{{ $unidades }}<span class="visually-hidden"> unidades</span></span>
                                 <form method="POST" action="{{ route('cesta.cambiar', $producto) }}" class="d-inline">
                                     @csrf
                                     @method('PATCH')
@@ -61,7 +61,7 @@
                                             aria-label="Una unidad más de {{ $producto->nombre }}">+</button>
                                 </form>
                             </td>
-                            <td class="text-end text-nowrap">{{ number_format($importe, 2, ',', '.') }} €</td>
+                            <td class="text-end">{{ number_format($importe, 2, ',', '.') }} €</td>
                             <td class="text-end">
                                 <form method="POST" action="{{ route('cesta.quitar', $producto) }}">
                                     @csrf
@@ -77,7 +77,7 @@
                 <tfoot>
                     <tr>
                         <td colspan="2" class="fw-bold">Total</td>
-                        <td class="text-end fw-bold text-nowrap">{{ number_format($total, 2, ',', '.') }} €</td>
+                        <td class="text-end fw-bold">{{ number_format($total, 2, ',', '.') }} €</td>
                         <td></td>
                     </tr>
                 </tfoot>

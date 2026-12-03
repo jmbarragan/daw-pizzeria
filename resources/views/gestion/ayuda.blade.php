@@ -18,7 +18,7 @@
         <div class="ayuda-texto">
             <ol class="mb-0">
                 <li>En <a href="{{ route('gestion.pedidos') }}">Pedidos</a>, la pestaña «Pendientes» tiene los que esperan,
-                    del más antiguo al más nuevo. Ábrelos por orden.</li>
+                    del más antiguo al más nuevo. En «Futuros» puedes consultar los pedidos de los días posteriores a hoy.</li>
                 <li>En el detalle están el cliente, las líneas, el total, los alérgenos y las observaciones. Para aceptarlo,
                     elige una hora de recogida de la lista; para rechazarlo, escribe el motivo, que le llega al cliente.</li>
                 <li>Cuando esté hecho, pulsa «Listo para recoger». Cuando pase a por él y pague, «Recogido y pagado»; si no
@@ -41,32 +41,55 @@
         <summary>La carta y los alérgenos</summary>
         <div class="ayuda-texto">
             <p class="mb-0">En <a href="{{ route('gestion.carta') }}">Carta</a> están los productos, las categorías y los
-                alérgenos. Si algo se acaba, desmarca «Disponible» y en la web saldrá agotado. Retirar un producto lo quita de
-                la carta sin perder los pedidos que lo llevan.</p>
+                alérgenos. Cambia el estado de un producto o la visibilidad de una categoría desde la tabla.
+                Los iconos muestran el nombre de cada alérgeno.</p>
+            @unless ($administrador)
+                <p>Las altas, ediciones, cambios de orden y bajas del catálogo requieren un administrador.</p>
+                <x-gestion.solicitar-administrador />
+            @endunless
         </div>
     </details>
 
     <details class="ayuda mb-3">
         <summary>El horario</summary>
         <div class="ayuda-texto">
-            <p class="mb-0">En <a href="{{ route('gestion.horario') }}">Horario</a> se abren los turnos de cada día. Un día sin
-                turnos está cerrado. De los turnos salen el aviso de abierto o cerrado de la web y las horas de recogida.</p>
+            <p>En <a href="{{ route('gestion.horario') }}">Horario</a> puedes consultar los turnos y saber cuándo se pueden
+                recoger los pedidos. Un día sin turnos está cerrado.</p>
+            @if ($administrador)
+                <p class="mb-0">Al guardar un turno, puedes repetir el horario a diario o el mismo día de cada semana.</p>
+            @else
+                <x-gestion.solicitar-administrador />
+            @endif
         </div>
     </details>
 
     <details class="ayuda mb-3">
         <summary>Los clientes</summary>
         <div class="ayuda-texto">
-            <p class="mb-0">En <a href="{{ route('gestion.clientes') }}">Clientes</a> se busca por nombre o teléfono. Un cliente
-                con pedidos no se borra: se le quitan el teléfono, el correo y la cuenta, y se conserva el nombre.</p>
+            <p>En <a href="{{ route('gestion.clientes') }}">Clientes</a> se busca por nombre o teléfono.</p>
+            @if ($administrador)
+                <p class="mb-0">Si un cliente tiene pedidos, la baja quita su teléfono, correo y cuenta y conserva el nombre.</p>
+            @else
+                <x-gestion.solicitar-administrador />
+            @endif
         </div>
     </details>
 
+    @if ($administrador)
     <details class="ayuda mb-3">
         <summary>Los informes</summary>
         <div class="ayuda-texto">
             <p class="mb-0">En <a href="{{ route('gestion.informes') }}">Informes</a>: ventas cobradas, productos más vendidos y
                 pedidos por estado entre dos fechas, por defecto el mes en curso. «Descargar PDF» da el mismo informe en PDF.</p>
+        </div>
+    </details>
+    @endif
+
+    <details class="ayuda mb-3">
+        <summary>Mi cuenta</summary>
+        <div class="ayuda-texto">
+            <p class="mb-0">En <a href="{{ route('gestion.mi-cuenta') }}">Mi cuenta</a> puedes cambiar tu contraseña
+                @if ($administrador) y tus datos de contacto @endif. Para guardar, confirma con la contraseña actual.</p>
         </div>
     </details>
 

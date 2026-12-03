@@ -103,12 +103,29 @@ class DecisionDePedidosTest extends TestCase
         $this->get('/gestion/pedidos/E07C4A26')
             ->assertOk()
             ->assertSeeInOrder(['Lucía Fernández', '+34100111222', '2 × Margherita', '19,00 €', 'Total', '19,00 €'])
-            ->assertSee('Alérgenos:</strong> gluten', false)
+            ->assertSee('title="Gluten"', false)
             ->assertSee('Bien hecha')
             ->assertSee('<option value="20:45"', false)
             ->assertSee('<option value="23:15"', false)
             ->assertDontSee('<option value="20:30"', false)
             ->assertDontSee('<option value="23:30"', false);
+    }
+
+    /**
+     * Las observaciones salen tal como las escribió el cliente: si acaban en
+     * punto, no se les añade otro.
+     *
+     * @return void
+     */
+    public function test_las_observaciones_no_llevan_un_punto_de_mas(): void
+    {
+        $pedido = $this->pedidoPendiente();
+        DB::table('pedidos')->where('id', $pedido->id)->update(['observaciones' => 'Sin cebolla, por favor.']);
+
+        $this->get('/gestion/pedidos/E07C4A26')
+            ->assertOk()
+            ->assertSee('Sin cebolla, por favor.</p>', false)
+            ->assertDontSee('por favor..', false);
     }
 
     /**

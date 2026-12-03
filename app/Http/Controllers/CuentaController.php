@@ -75,7 +75,9 @@ class CuentaController extends Controller
             $cliente->forceFill(['email_verificado_en' => now()])->save();
         }
 
-        return redirect()->route('acceder')->with('estado', 'Correo confirmado. Ya puedes entrar con tu contraseña.');
+        return redirect()->route('acceder')
+            ->withInput(['email' => $cliente->email])
+            ->with('estado', 'Correo confirmado. Ya puedes entrar con tu contraseña.');
     }
 
     /**
@@ -111,7 +113,7 @@ class CuentaController extends Controller
 
             // el mismo mensaje si falla la contraseña o si falta confirmar el correo
             return back()
-                ->withErrors(['email' => 'Correo o contraseña incorrectos, o el correo aún no está confirmado.'])
+                ->withErrors(['email' => 'No hemos podido iniciar sesión. Revisa el correo y la contraseña o recupera el acceso con el enlace que tienes debajo.'])
                 ->onlyInput('email');
         }
 

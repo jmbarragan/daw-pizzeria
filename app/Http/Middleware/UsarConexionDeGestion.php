@@ -6,6 +6,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Servicios\RolDelEncargado;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,8 @@ class UsarConexionDeGestion
     public function handle(Request $peticion, Closure $siguiente): Response
     {
         DB::setDefaultConnection('gestion');
+        // cada petición empieza solo con el rol del empleado; las del administrador lo amplían
+        RolDelEncargado::desactivar();
 
         return $siguiente($peticion);
     }

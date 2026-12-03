@@ -124,7 +124,11 @@ class RegistroDeClientesTest extends TestCase
         $this->entrar($this->clave)->assertSessionHasErrors('email');
         $this->assertGuest('cliente');
 
-        $this->get(VerificarCorreoDeCliente::enlace($cliente))->assertRedirect('/acceder')->assertSessionHas('estado');
+        $this->get(VerificarCorreoDeCliente::enlace($cliente))
+            ->assertRedirect('/acceder')
+            ->assertSessionHas('estado')
+            ->assertSessionHasInput('email', $cliente->email);
+        $this->get('/acceder')->assertSee('value="'.$cliente->email.'"', false);
         $this->assertNotNull($cliente->refresh()->email_verificado_en);
 
         $this->entrar($this->clave)->assertRedirect('/mis-pedidos');

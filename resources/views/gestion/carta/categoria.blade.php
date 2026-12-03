@@ -8,7 +8,7 @@
     <x-gestion.ayuda>
         <dl class="mb-0">
             <dt>Nombre</dt><dd>De 2 a 40 caracteres y sin repetir otra categoría.</dd>
-            <dt>Orden en la carta</dt><dd>De 0 a 255. Dos categorías con el mismo número salen por orden alfabético.</dd>
+            <dt>Orden en la carta</dt><dd>De 0 a 255. Si el puesto está ocupado, podrás elegir cómo reorganizar la carta.</dd>
             <dt>Visible en la carta</dt><dd>Desmárcala para quitar la sección de la carta sin perder sus productos.</dd>
         </dl>
     </x-gestion.ayuda>
@@ -43,13 +43,30 @@
         </div>
 
         <div class="form-check mb-4">
-            {{-- el campo oculto envía 0 cuando la casilla está desmarcada --}}
             <input type="hidden" name="activa" value="0">
             <input type="checkbox" id="activa" name="activa" value="1" class="form-check-input"
                    @checked(old('activa', $categoria->activa))>
             <label for="activa" class="form-check-label">Visible en la carta</label>
         </div>
 
+        @if ($conflicto = session('orden_ocupado'))
+            <dialog open data-conflicto-orden aria-labelledby="titulo-orden">
+                <h2 class="h5" id="titulo-orden">Ese puesto está ocupado</h2>
+                <input type="hidden" name="orden_visto" value="{{ $conflicto['firma'] }}">
+                <p>Al insertar aquí la categoría, los puestos quedarían así:</p>
+                <ul>@foreach ($conflicto['cambios'] as $cambio)
+                    <li>{{ $cambio['nombre'] }}: {{ $cambio['antes'] }} → {{ $cambio['despues'] }}</li>
+                @endforeach</ul>
+                @if ($conflicto['siguiente'] <= 255)
+                    <button class="btn btn-primary" name="colocacion" value="insertar">Insertar y reordenar</button>
+                @else
+                    <p>El desplazamiento supera el puesto 255. Elige otro puesto u oculta la categoría que ocupa este.</p>
+                @endif
+                <button class="btn btn-outline-secondary" name="colocacion" value="ocultar">Desactivar
+                    {{ collect($conflicto['cambios'])->only($conflicto['ocupantes'])->pluck('nombre')->implode(', ') }}</button>
+                <button type="button" class="btn btn-link" data-editar-orden hidden>Elegir otro puesto</button>
+            </dialog>
+        @endif
         <button type="submit" class="btn btn-primary">Guardar</button>
         <a href="{{ route('gestion.carta.categorias') }}" class="btn btn-link">Cancelar</a>
     </form>

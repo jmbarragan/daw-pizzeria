@@ -59,10 +59,10 @@ class PedidoController extends Controller
     private readonly Calendario $calendario;
 
     /**
-     * Prepara el controlador con la cesta y el calendario.
+     * El formulario y su confirmación consultan las mismas reglas de disponibilidad.
      *
-     * @param  Cesta  $cesta  contenido y reglas de la cesta
-     * @param  Calendario  $calendario  fecha prevista y aviso de abierto o cerrado
+     * @param  Cesta  $cesta  líneas que se volverán a comprobar al confirmar
+     * @param  Calendario  $calendario  determina la primera recogida que puede ofrecer el local
      */
     public function __construct(Cesta $cesta, Calendario $calendario)
     {
@@ -89,15 +89,24 @@ class PedidoController extends Controller
             $linea['producto']->id => (string) $linea['producto']->precio,
         ])->all());
 
+        $fecha = $this->calendario->fechaPrevista();
+        $primera = $this->calendario->primeraRecogida($fecha);
+        $peticion->session()->put('fecha_ofrecida', $primera?->toDateString());
+        $versionDePrivacidad = $ajustes->versionDePrivacidad();
+        $peticion->session()->put('privacidad_mostrada', $versionDePrivacidad);
+
         return view('pedido', [
+            'fecha' => $primera,
             'lineas' => $lineas,
             'total' => $this->cesta->total($lineas),
-            'alergenos' => $lineas->flatMap(fn (array $linea) => $linea['producto']->alergenos->pluck('nombre'))->unique()->sort()->values(),
+            'alergenos' => $lineas->flatMap(fn (array $linea) => $linea['producto']->alergenos)->unique('id')->sortBy('nombre')->values(),
             'abierto' => $this->calendario->turnoAbierto(),
             'siguiente' => $this->calendario->siguienteApertura(),
             'telefono' => $ajustes->valor('telefono_local'),
             // con la sesión iniciada, el formulario sale con los datos de la cuenta
             'cuenta' => $peticion->user('cliente'),
+            'pedirPrivacidad' => $peticion->user('cliente')?->getAttribute('privacidad_aceptada') !== $versionDePrivacidad,
+            'versionDePrivacidad' => $versionDePrivacidad,
         ]);
     }
 
@@ -118,6 +127,15 @@ class PedidoController extends Controller
         }
 
         $cambios = $this->cambiosDesde($vistos, $lineas);
+        $privacidad = app(AjustesPublicos::class)->versionDePrivacidad();
+        if ($peticion->input('version_privacidad', $peticion->session()->get('privacidad_mostrada', $privacidad)) !== $privacidad) {
+            $cambios[] = 'la política de privacidad';
+            $peticion->request->remove('privacidad');
+        }
+        $fecha = $this->calendario->fechaPrevista();
+        if ($peticion->session()->has('fecha_ofrecida') && $peticion->session()->get('fecha_ofrecida') !== $this->calendario->primeraRecogida($fecha)?->toDateString()) {
+            $cambios[] = 'el primer día disponible para recogerlo';
+        }
         if ($cambios !== []) {
             return redirect()->route('pedido')->withInput()
                 ->with('error', 'Antes de enviarlo ha cambiado algo de tu pedido: '.implode('; ', $cambios).'. Revísalo y confírmalo de nuevo.');
@@ -131,8 +149,9 @@ class PedidoController extends Controller
         }
 
         $pedido = $registro->registrar(
-            $peticion->cliente(), $lineas, $peticion->observaciones(), $this->calendario->fechaPrevista(),
+            $peticion->cliente(), $lineas, $peticion->observaciones(), $fecha,
             cuenta: $peticion->user('cliente'),
+            privacidad: $privacidad,
         );
         RateLimiter::hit($cupo, 3600);
 

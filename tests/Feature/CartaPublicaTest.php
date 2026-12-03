@@ -77,8 +77,9 @@ class CartaPublicaTest extends TestCase
         $this->get('/carta')
             ->assertOk()
             ->assertSee('<title>Carta · La Focaccia di Trevi</title>', false)
-            ->assertSeeInOrder(['Pizzas', 'Margherita', '9,50 €', 'Tomate, mozzarella fior di latte y albahaca',
-                'Alérgenos: Gluten, Lácteos.', 'Bebidas', 'Agua mineral', 'Sin alérgenos declarados.'])
+            ->assertSeeInOrder(['Pizzas', 'Margherita', 'alergenos.svg#gluten', 'Gluten', 'alergenos.svg#lacteos', 'Lácteos',
+                'Tomate, mozzarella fior di latte y albahaca', '9,50 €',
+                'Bebidas', 'Agua mineral', 'Sin alérgenos declarados.'])
             ->assertSeeInOrder(['Qué incluye cada alérgeno', 'Gluten', 'Cereales con gluten y sus derivados']);
     }
 
@@ -120,9 +121,9 @@ class CartaPublicaTest extends TestCase
      *
      * @return void
      */
-    public function test_a_igual_orden_va_por_nombre(): void
+    public function test_las_categorias_siguen_el_orden(): void
     {
-        $focaccias = Categoria::create(['nombre' => 'Focaccias', 'orden' => 1, 'activa' => true]);
+        $focaccias = Categoria::create(['nombre' => 'Focaccias', 'orden' => 0, 'activa' => true]);
         Producto::create(['categoria_id' => $focaccias->id, 'nombre' => 'Focaccia al rosmarino', 'precio' => '6.00']);
 
         $this->get('/carta')->assertSeeInOrder(['Focaccias', 'Pizzas', 'Bebidas']);

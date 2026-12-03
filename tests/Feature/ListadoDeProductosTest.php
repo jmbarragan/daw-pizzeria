@@ -67,7 +67,7 @@ class ListadoDeProductosTest extends TestCase
         $this->get('/gestion/carta')
             ->assertOk()
             ->assertSeeInOrder(['Diavola', 'Retirado', 'Margherita', '9,50 €', 'Disponible', 'Tartufo', 'Agotado', 'Agua', '1,50 €'])
-            ->assertSee('Volver a la carta');
+            ->assertSee('name="estado" value="disponible"', false);
     }
 
     /**

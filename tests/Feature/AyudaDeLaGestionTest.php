@@ -31,7 +31,7 @@ class AyudaDeLaGestionTest extends TestCase
     protected $connectionsToTransact = ['gestion'];
 
     /**
-     * Entra una empleada con la conexión de gestión.
+     * Entra un empleado con la conexión de gestión.
      *
      * @return void
      */
@@ -44,7 +44,7 @@ class AyudaDeLaGestionTest extends TestCase
             'nombre' => 'Pablo Gil',
             'email' => 'pablo.gil@focaccia.example',
             'contrasena' => $this->contrasenaDePrueba(),
-            'rol' => Usuario::ROL_EMPLEADO,
+            'rol' => Usuario::ROL_ADMINISTRADOR,
             'activo' => true,
         ]), 'personal');
     }
@@ -65,18 +65,18 @@ class AyudaDeLaGestionTest extends TestCase
             '/gestion/carta' => 'Sale en la carta, pero no se puede pedir',
             "/gestion/carta/productos/{$margherita->id}" => 'como exige el Reglamento (UE) 1169/2011',
             '/gestion/carta/categorias' => 'Solo se puede borrar una categoría vacía',
-            "/gestion/carta/categorias/{$pizzas->id}/editar" => 'Dos categorías con el mismo número salen por orden alfabético',
+            "/gestion/carta/categorias/{$pizzas->id}/editar" => 'Si el puesto está ocupado',
             '/gestion/carta/alergenos' => 'Es el catálogo de los 14 alérgenos',
             "/gestion/carta/alergenos/{$gluten->id}/editar" => 'para que quien tenga una alergia sepa',
             '/gestion/horario' => 'Una fecha sin turnos está cerrada',
-            "/gestion/horario/turnos/{$turno->id}/editar" => 'Un turno no puede pasar de medianoche',
+            "/gestion/horario/turnos/{$turno->id}/editar" => 'el turno acaba al día siguiente',
         ];
 
         foreach ($pantallas as $direccion => $frase) {
             $this->get($direccion)
                 ->assertOk()
                 ->assertSee('<details class="ayuda', false)
-                ->assertSee('<summary>Ayuda</summary>', false)
+                ->assertSee('<summary data-resumen-ayuda>', false)
                 ->assertSee($frase);
         }
     }

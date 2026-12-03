@@ -42,7 +42,7 @@ class CompraCompletaTest extends TestCase
 
         // 1. inicio y carta
         $this->get('/')->assertSee('Ahora abierto, hasta las 23:30.');
-        $this->get('/carta')->assertSee('Margherita')->assertSee('Alérgenos: Gluten.');
+        $this->get('/carta')->assertSee('Margherita')->assertSee('alergenos.svg#gluten')->assertSee('Gluten');
 
         // 2. a la cesta: dos pizzas y un agua
         $this->post('/cesta', ['producto' => $margherita->id]);
@@ -51,7 +51,7 @@ class CompraCompletaTest extends TestCase
         $this->get('/cesta')->assertSee('data-contador-cesta>3</span>', false)->assertSee('20,50 €')->assertSee('Tramitar pedido');
 
         // 3. datos y confirmación
-        $this->get('/pedido')->assertSee('Alérgenos: gluten.');
+        $this->get('/pedido')->assertSee('alergenos.svg#gluten');
         $this->post('/pedido', [
             'nombre' => 'Lucía Fernández',
             'telefono' => '100 12 34 56',

@@ -6,12 +6,17 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Horario;
 use App\Models\Pedido;
 use App\Servicios\AjustesPublicos;
+use App\Servicios\CambioDeRecogida;
 use App\Servicios\CambiosDeEstado;
 use App\Servicios\EnlaceDeSeguimiento;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -38,11 +43,39 @@ class SeguimientoController extends Controller
         $pedido->load('lineas');
 
         return view('seguimiento', [
+            'anteriores' => app(CambioDeRecogida::class)->opciones($pedido, true),
             'pedido' => $pedido,
             'total' => DB::table('v_pedidos_totales')->where('pedido_id', $pedido->id)->value('total'),
             'direccion' => $ajustes->valor('direccion_local'),
             'telefono' => $ajustes->valor('telefono_local'),
         ]);
+    }
+
+    /**
+     * Solicita la recogida en una franja anterior.
+     *
+     * @param  Request  $peticion  franja anterior elegida por el cliente
+     * @param  string  $token  identificador privado del seguimiento
+     * @param  EnlaceDeSeguimiento  $enlaces  comprueba la vigencia del enlace
+     * @param  CambioDeRecogida  $cambio  comprueba las franjas ofertadas
+     * @return RedirectResponse
+     *
+     * @throws ValidationException si no se facilita una franja válida
+     * @throws HttpException 404 si el enlace no identifica un pedido vigente
+     * @throws ModelNotFoundException si el turno se ha retirado
+     */
+    public function adelantar(Request $peticion, string $token, EnlaceDeSeguimiento $enlaces, CambioDeRecogida $cambio): RedirectResponse
+    {
+        $pedido = $this->pedido($token, $enlaces);
+        $opcion = (string) $peticion->validate(['franja' => 'required|string|max:32'])['franja'];
+        if (! isset($cambio->opciones($pedido, true)[$opcion])) {
+            return back()->with('error', 'Esa franja ya no está disponible.');
+        }
+        [$id, $hora] = explode('|', $opcion);
+        $turno = Horario::findOrFail($id);
+        DB::table('solicitudes_adelanto')->upsert([['pedido_id' => $pedido->id, 'turno_id' => $id, 'hora' => $turno->fechaDeRecogida($hora)]], ['pedido_id'], ['turno_id', 'hora']);
+
+        return back()->with('estado', 'Has solicitado adelantar el pedido. Te avisaremos cuando el local confirme la hora.');
     }
 
     /**

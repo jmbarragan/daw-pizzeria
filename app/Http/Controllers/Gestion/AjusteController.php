@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Gestion\AjustesRequest;
 use App\Models\Ajuste;
 use App\Models\BloqueoIp;
+use App\Servicios\CorreoSaliente;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
@@ -61,7 +62,9 @@ class AjusteController extends Controller
     public function guardar(AjustesRequest $peticion): RedirectResponse
     {
         $nuevos = $peticion->only(self::EDITABLES);
-        if ($peticion->filled('smtp_contrasena')) {
+        if ($peticion->boolean('reiniciar_smtp')) {
+            $nuevos = array_fill_keys(CorreoSaliente::CLAVES, '') + $nuevos;
+        } elseif ($peticion->filled('smtp_contrasena')) {
             $nuevos['smtp_contrasena'] = Crypt::encryptString((string) $peticion->input('smtp_contrasena'));
         }
 

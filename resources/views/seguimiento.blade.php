@@ -21,10 +21,18 @@
     @if ($actual !== false)
         <ol class="list-inline mb-3" aria-label="Avance del pedido">
             @foreach (array_values($pasos) as $n => $paso)
-                <li @class(['list-inline-item badge', 'text-bg-primary' => $n === $actual, 'text-bg-success' => $n < $actual,
-                            'text-bg-light border' => $n > $actual]) aria-current="{{ $n === $actual ? 'step' : 'false' }}">{{ $paso }}</li>
+                @php
+                    $color = match (true) {
+                        $n === $actual => \App\Models\Pedido::COLORES_ESTADO[$pedido->estado],
+                        $n < $actual => 'success',
+                        default => 'light border',
+                    };
+                @endphp
+                <li class="list-inline-item badge text-bg-{{ $color }}" aria-current="{{ $n === $actual ? 'step' : 'false' }}">{{ $paso }}</li>
             @endforeach
         </ol>
+    @else
+        <p><x-estado-pedido :estado="$pedido->estado" /></p>
     @endif
 
     <p class="lead">{{ $estados[$pedido->estado] ?? ucfirst($pedido->estado) }}</p>
@@ -62,6 +70,16 @@
         </tfoot>
     </table>
     <p>Pago en el local, al recogerlo.</p>
+    @if ($anteriores)
+        <form method="POST" action="{{ route('seguimiento.adelantar', $pedido->token_seguimiento) }}" class="mb-3">
+            @csrf
+            <label for="franja">Solicitar una recogida anterior</label>
+            <select id="franja" name="franja" required><option value="">Elige una hora</option>
+                @foreach ($anteriores as $valor => $texto)<option value="{{ $valor }}">{{ $texto }}</option>@endforeach
+            </select>
+            <button class="btn btn-outline-primary">Solicitar adelanto</button>
+        </form>
+    @endif
 
     @if ($pedido->estado === 'pendiente')
         <p class="mt-4"><a href="{{ route('seguimiento.cancelacion', $pedido->token_seguimiento) }}" class="btn btn-outline-danger">Cancelar pedido</a></p>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ActivarRolDelEncargado;
 use App\Http\Middleware\ConfiarEnLosProxies;
 use App\Http\Middleware\ExigirCuentaActiva;
 use App\Http\Middleware\ExigirCuentaDeCliente;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
+            'rol.encargado' => ActivarRolDelEncargado::class,
             'conexion.gestion' => UsarConexionDeGestion::class,
             'cuenta.activa' => ExigirCuentaActiva::class,
             'cuenta.cliente' => ExigirCuentaDeCliente::class,
@@ -51,6 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ? route('gestion.pedidos') : route('mis-pedidos'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['contrasena_actual', 'contrasena', 'contrasena_confirmation', 'smtp_contrasena']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

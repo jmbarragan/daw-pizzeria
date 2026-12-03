@@ -60,7 +60,7 @@ class ModelosTest extends TestCase
      */
     public function test_los_productos_retirados_no_salen_en_la_carta(): void
     {
-        $pizzas = Categoria::create(['nombre' => 'Pizzas']);
+        $pizzas = Categoria::create(['nombre' => 'Pizzas', 'orden' => 1]);
         $pizzas->productos()->create(['nombre' => 'Margherita', 'precio' => 9.5]);
         $pizzas->productos()->create(['nombre' => 'Hawaiana', 'precio' => 10, 'retirado_en' => now()]);
 
@@ -115,7 +115,7 @@ class ModelosTest extends TestCase
      */
     public function test_pedido_con_codigo_generado_y_total(): void
     {
-        $pizzas = Categoria::create(['nombre' => 'Pizzas']);
+        $pizzas = Categoria::create(['nombre' => 'Pizzas', 'orden' => 1]);
         $margherita = $pizzas->productos()->create(['nombre' => 'Margherita', 'precio' => 9.5]);
         $focaccia = $pizzas->productos()->create(['nombre' => 'Focaccia', 'precio' => 6]);
         $cliente = Cliente::create(['nombre' => 'Diego Ruiz', 'telefono' => '+34100000002']);
